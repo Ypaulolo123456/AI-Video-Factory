@@ -216,6 +216,19 @@ describe("vektör çekim planı", () => {
     expect((await h.load(id)).shots![0]!.intent).toEqual(intent);
   });
 
+  it("3D sahnede yönetmene world gider (kamera hareketini o seçer); 2D bölümde gitmez", async () => {
+    const seen: (boolean | undefined)[] = [];
+    onAgent("vectorDirector", (input: { world?: boolean }) => {
+      seen.push(input.world);
+      return { shots: [{ startWord: 0, description: "x", ambience: "none", spec: vshot({ layers: [{ asset: "c1", x: 500 }] }) }], newProps: [], newBackgrounds: [] };
+    });
+    const h = harness({ concurrency: 1 });
+    await h.pipeline.run(await h.seed(voiced({ world: true })), { only: "shots" });
+    await h.pipeline.run(await h.seed(voiced()), { only: "shots" });
+    expect(seen.includes(true)).toBe(true);
+    expect(seen.includes(undefined)).toBe(true);
+  });
+
   it("pilot plans run in order and supply saved prior-scene context on first run and resume", async () => {
     const h = harness({ concurrency: 3 });
     let fail = true;

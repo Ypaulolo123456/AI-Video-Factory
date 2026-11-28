@@ -7,6 +7,8 @@ import {
   frustum,
   MOVE,
   moveFor,
+  CAMERA_MOVES,
+  shotMove,
   project,
   roleOf,
   roomEdges,
@@ -287,36 +289,61 @@ describe("kamera hareketi", () => {
     expect(facesHold(cam, { pos: [0, cam.h, -20], yaw: 0 }, crop, [face])).toBe(false);
   });
 
-  it("hareket tohumlu; tutmayan hareket yerine ileri yaklaşma, sonra yarı genlik; hiçbiri tutmazsa kamera durur", () => {
-    const a = moveFor(cam, "s1-sh1", pivot, [close2, close2], []);
-    expect(moveFor(cam, "s1-sh1", pivot, [close2, close2], [])).toEqual(a);
-    expect(MOVE.kinds).toContain(a.kind);
-    expect(Math.abs(a.amount)).toBe(MOVE[a.kind as Exclude<typeof a.kind, "none">]);
-    // Tam kare (kırpmasız): ortadan geçen hareket odanın kenarını gösterir; kamera durmaz, 2D kareden ileri yaklaşır.
-    for (let i = 0; i < 40; i++) {
-      const m = moveFor(cam, `s${i}-sh${i}`, pivot, [crop, crop], []);
-      expect(m.kind).not.toBe("none");
-      if (m.from) expect(m).toMatchObject({ kind: "push", amount: MOVE.push });
-      expect(Math.abs(m.amount)).toBeLessThan(MOVE[m.kind as Exclude<typeof m.kind, "none">] + 1e-9);
+  it("istenen hareket tam genlikte; tutmazsa ileri yaklaşma, sonra yarı genlik; hiçbiri tutmazsa kamera durur", () => {
+    for (const want of Object.values(CAMERA_MOVES)) {
+      const m = moveFor(cam, want, pivot, [close2, close2], []);
+      expect(m).toEqual({ kind: want.kind, amount: MOVE[want.kind] * want.sign, pivot });
     }
-    // Kırpmanın üstü odanın görülebilir sınırında: yükselen vinç ve geri çekilen kamera üstünü aşar; ileri yaklaşma tutar.
+    // Kırpmanın üstü odanın görülebilir sınırında: yükselen vinç üstünü aşar; ileri yaklaşma tutar.
     const high = { x: 0, y: -0.079 * STAGE.height, scale: 1 };
-    const moves = Array.from({ length: 40 }, (_, i) => moveFor(cam, `h${i}`, pivot, [high, high], []));
-    expect(moves.some((m) => m.from)).toBe(true);
-    for (const m of moves.filter((x) => x.from)) expect(m).toMatchObject({ kind: "push", amount: MOVE.push });
+    expect(moveFor(cam, CAMERA_MOVES.rise, pivot, [high, high], [])).toEqual({ kind: "push", amount: MOVE.push, pivot, from: true });
     // İleri yaklaşma çekimin başında 2D karedir, sonunda özneye yaklaşmıştır.
     const fwd = { kind: "push" as const, amount: MOVE.push, pivot, from: true as const };
     close([...viewAt(cam, fwd, 0).pos], [0, cam.h, 0]);
     expect(viewAt(cam, fwd, 1).pos[2]).toBeCloseTo(pivot[2] * MOVE.push, 9);
     expect(roomHolds(cam, viewAt(cam, fwd, 1), crop)).toBe(true);
-    // Yüzü kenarda tutulamayan çekimde durur.
-    // Kırpmanın iki kenarına dayanmış yakın yüzler: her hareket birini dışarı iter.
+    // Tam yörünge yüzü kadrajdan çıkarır, yarısı tutar.
+    const near = [[unproject(cam, 1380, 539, 2), unproject(cam, 1380, 540, 2)]];
+    const half = moveFor(cam, CAMERA_MOVES.slide_left, pivot, [close2, close2], near);
+    expect(half.kind === "truck" && Math.abs(half.amount) < MOVE.truck).toBe(true);
+    // Kırpmanın iki kenarına dayanmış yakın yüzler: her hareket birini dışarı iter, kamera durur.
     const edges = [
       [unproject(cam, 1439.5, 539, 1), unproject(cam, 1439.5, 540, 1)],
       [unproject(cam, 480.5, 539, 1), unproject(cam, 480.5, 540, 1)],
       [unproject(cam, 960, 270.5, 1), unproject(cam, 960, 809.5, 1)],
     ];
-    expect(moveFor(cam, "s1-sh1", pivot, [close2, close2], edges)).toEqual({ kind: "none", amount: 0, pivot });
+    expect(moveFor(cam, CAMERA_MOVES.orbit_left, pivot, [close2, close2], edges)).toEqual({ kind: "none", amount: 0, pivot });
+  });
+
+  it("hareket anlatımdan: yönetmenin seçimi, yürüyenin yönü, yakın çekimde yaklaşma, iki kişide yörünge, kişisizde vinç", () => {
+    const base = { zoom: [1, 1.06] as const, people: 1, shotId: "s1-sh1" };
+    // Yönetmen: yönü kameranın gidişi; yaklaşma/uzaklaşmada zoom'un yönü kazanır.
+    expect(shotMove({ ...base, move: "orbit_left" })).toEqual({ kind: "arc", sign: -1 });
+    expect(shotMove({ ...base, move: "slide_right" })).toEqual({ kind: "truck", sign: 1 });
+    expect(shotMove({ ...base, move: "pull_out" })).toEqual({ kind: "push", sign: 1 });
+    expect(shotMove({ ...base, zoom: [1.8, 1.2], move: "push_in" })).toEqual({ kind: "push", sign: -1 });
+    expect(shotMove({ ...base, zoom: [1.2, 1.2], move: "pull_out" })).toEqual({ kind: "push", sign: -1 });
+    // Yürüyenin yönünde kayma; yakın çekimde yaklaşma (zoom çıkıyorsa uzaklaşma); iki kişide yörünge; kişisizde vinç.
+    expect(shotMove({ ...base, walk: -300 })).toEqual({ kind: "truck", sign: -1 });
+    expect(shotMove({ ...base, walk: 300, people: 2 })).toEqual({ kind: "truck", sign: 1 });
+    expect(shotMove({ ...base, zoom: [1.6, 2], detail: true })).toEqual({ kind: "push", sign: 1 });
+    expect(shotMove({ ...base, zoom: [2, 2], people: 0 })).toEqual({ kind: "push", sign: 1 });
+    expect(shotMove({ ...base, zoom: [2.2, 1.7], detail: true })).toEqual({ kind: "push", sign: -1 });
+    // Kişiye yakın çekim: yüzün çevresinde yörünge.
+    expect(shotMove({ ...base, zoom: [1.6, 2] }).kind).toBe("arc");
+    expect(shotMove({ ...base, people: 2 }).kind).toBe("arc");
+    expect(shotMove({ ...base, people: 0 })).toEqual({ kind: "crane", sign: 1 });
+    // Tek kişi, geniş: tohumlu (aynı çekim aynı hareket); yaklaşma seçilirse zoom yönünde.
+    const kinds = new Set<string>();
+    for (let i = 0; i < 60; i++) {
+      const m = shotMove({ ...base, shotId: `s${i}-sh1` });
+      expect(shotMove({ ...base, shotId: `s${i}-sh1` })).toEqual(m);
+      kinds.add(m.kind);
+      if (m.kind === "push") expect(m.sign).toBe(1);
+    }
+    expect([...kinds].sort()).toEqual(["arc", "crane", "push", "truck"]);
+    const still = Array.from({ length: 60 }, (_, i) => shotMove({ ...base, zoom: [1.1, 1.1], shotId: `s${i}-sh1` })).find((m) => m.kind === "push")!;
+    expect(Math.abs(still.sign)).toBe(1);
   });
 
   it("kafaya bağlı yazının kayması: tabanda sıfır, yörüngede kişiyle birlikte; kameranın arkasında sıfır", () => {

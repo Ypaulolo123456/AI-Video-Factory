@@ -357,6 +357,54 @@ export const MOVE = {
   reach: { side: 0.12, top: 0.08, bottom: 0.15 },
 } as const;
 
+/** Yönetmenin seçebileceği hareket (VectorShot.camera.move): kameranın kendi gidiş yönü. */
+export type CameraMove = NonNullable<VectorShot["camera"]["move"]>;
+
+/** Hareketin türü ve yönü (genlik MOVE'dan). */
+export interface WantedMove {
+  kind: Exclude<MoveKind, "none">;
+  sign: 1 | -1;
+}
+
+/** Yönetmenin hareketi → tür ve yön: yörüngede artı kamerayı sağa, kaymada sağa, yaklaşmada öne, vinçte yukarı götürür. */
+export const CAMERA_MOVES: Record<CameraMove, WantedMove> = {
+  orbit_left: { kind: "arc", sign: -1 },
+  orbit_right: { kind: "arc", sign: 1 },
+  push_in: { kind: "push", sign: 1 },
+  pull_out: { kind: "push", sign: -1 },
+  slide_left: { kind: "truck", sign: -1 },
+  slide_right: { kind: "truck", sign: 1 },
+  rise: { kind: "crane", sign: 1 },
+  lower: { kind: "crane", sign: -1 },
+};
+
+/** Yakın çekim: yaklaşma (2D'nin CLOSE_UP eşiği). */
+export const SHOT_MOVE = { close: 1.5 } as const;
+
+/**
+ * Çekimin hareketi anlatımdan: yönetmenin seçtiği (camera.move); yoksa çekimin içeriğinden: yürüyen biri varsa onun
+ * yönünde yana kayma, yakın çekimde nesneye yaklaşma ya da yüzün çevresinde yörünge, iki ve daha çok kişide aralarında yörünge, kişisiz
+ * çekimde yükselen vinç, tek kişide tohumlu. Yaklaşma ve uzaklaşmada 2D kameranın zoom yönü kazanır (son zoom içeri
+ * giderse yaklaşma). Önceden her çekim tohumla seçiliyordu: hareket gösterdiğiyle ilgisizdi.
+ */
+export function shotMove(o: { move?: CameraMove | undefined; zoom: readonly [number, number]; people: number; walk?: number | undefined; detail?: boolean | undefined; shotId: string }): WantedMove {
+  const seeded: 1 | -1 = seedOf(`${o.shotId}-dir`) < 0.5 ? -1 : 1;
+  const [from, to] = o.zoom;
+  const zoomSign = (fallback: 1 | -1): 1 | -1 => (to > from ? 1 : to < from ? -1 : fallback);
+  if (o.move) {
+    const want = CAMERA_MOVES[o.move];
+    return want.kind === "push" ? { kind: "push", sign: zoomSign(want.sign) } : want;
+  }
+  if (o.walk) return { kind: "truck", sign: o.walk > 0 ? 1 : -1 };
+  // Yakın çekim: konusu bir nesneyse (anahtar nesne, yakın çekimin öznesi) ona yaklaşma, kişilerse yüzün çevresinde yörünge
+  // (yakın çekimlerin hepsi yaklaşınca 2452 çekimin 1447'si yaklaşmaydı).
+  if (Math.max(from, to) >= SHOT_MOVE.close) return o.detail || !o.people ? { kind: "push", sign: zoomSign(1) } : { kind: "arc", sign: seeded };
+  if (o.people >= 2) return { kind: "arc", sign: seeded };
+  if (o.people === 0) return { kind: "crane", sign: 1 };
+  const kind = MOVE.kinds[Math.floor(seedOf(`${o.shotId}-world`) * MOVE.kinds.length)]!;
+  return { kind, sign: kind === "push" ? zoomSign(seeded) : seeded };
+}
+
 /** Hareketin k (0–1, yumuşatılmış) anındaki kamerası. */
 export function viewAt(cam: StageCam, move: WorldMove, k: number): View {
   const base = baseView(cam);
@@ -425,15 +473,13 @@ export function facesHold(cam: StageCam, view: View, crop: Crop, faces: readonly
 }
 
 /**
- * Çekimin kamera hareketi: türü ve yönü çekim kimliğinden tohumlu; iki uçta (k 0 ve 1, her iki kırpmayla) oda boyası
+ * Çekimin kamera hareketi: türü ve yönü shotMove'dan (yönetmen ya da çekimin içeriği); iki uçta (k 0 ve 1, her iki kırpmayla) oda boyası
  * ve yüzler tutmalı. Tam genlik tutmazsa önce 2D kareden başlayan ileri yaklaşma denenir, sonra ikisi yarı genlikle;
  * hiçbiri tutmazsa kamera durur (2D'nin kendi zoom'u kalır). 28 Kas: 2452 çekimin 739'unda kamera duruyordu, geniş
  * çekimlerin 463'ünden 391'inde: oda boyası yalnız kareyi kaplar, her ortadan geçen hareket kenarını gösteriyordu.
  */
-export function moveFor(cam: StageCam, shotId: string, pivot: Vec3, crops: readonly [Crop, Crop], faces: readonly Keep[]): WorldMove {
-  const seed = seedOf(`${shotId}-world`);
-  const kind = MOVE.kinds[Math.floor(seed * MOVE.kinds.length)]!;
-  const sign = seedOf(`${shotId}-dir`) < 0.5 ? -1 : 1;
+export function moveFor(cam: StageCam, want: WantedMove, pivot: Vec3, crops: readonly [Crop, Crop], faces: readonly Keep[]): WorldMove {
+  const { kind, sign } = want;
   const holds = (move: WorldMove) => ([0, 1] as const).every((k) => roomHolds(cam, viewAt(cam, move, k), crops[k]) && facesHold(cam, viewAt(cam, move, k), crops[k], faces));
   for (let n = 0, f = 1; n < MOVE.tries; n++, f /= 2) {
     const chosen: WorldMove = { kind, amount: MOVE[kind] * sign * f, pivot };

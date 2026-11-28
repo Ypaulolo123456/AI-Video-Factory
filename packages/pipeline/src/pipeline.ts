@@ -1494,6 +1494,7 @@ export class EpisodePipeline {
           feedback,
           ...(images.length ? { images } : {}),
           vertical: state.input.height > state.input.width,
+          ...(state.input.world ? { world: true } : {}),
           presenter: state.input.presenter && cast!.characters.find((c) => c.reuse === state.input.presenter)?.id,
         },
         style!,

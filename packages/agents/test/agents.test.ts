@@ -17,6 +17,7 @@ import {
   REVIEW_CHECKS,
   sceneCritic,
   WORLD_REVIEW,
+  WORLD_CAMERA_RULE,
   SceneCriticOut,
   FILM_CHECKS,
   filmCritic,
@@ -495,6 +496,11 @@ describe("vektör ajanları", () => {
     expect(a.system).toContain('in language "tr"');
     const b = await capture((d) => vectorDirector({ ...input, vertical: true, feedback: "yazılar üst üste" }, style, d));
     expect(b.system).toContain("VERTICAL VIDEO (9:16)");
+    // 3D sahne: kamera hareketi kuralı yalnız orada.
+    expect(a.system).not.toContain(WORLD_CAMERA_RULE);
+    const w = await capture((d) => vectorDirector({ ...input, world: true }, style, d));
+    expect(w.system).toContain(WORLD_CAMERA_RULE);
+    expect(WORLD_CAMERA_RULE).toContain("camera.move");
     expect(b.prompt).toContain("Fix these problems in your new plan:\nyazılar üst üste");
     // Sistem talimatı düzeltme notundan bağımsız (önek önbelleği).
     expect(b.system).not.toContain("yazılar üst üste");

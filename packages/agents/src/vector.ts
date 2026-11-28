@@ -324,6 +324,8 @@ export interface VectorSceneInput {
   images?: AgentImage[];
   /** Dikey (9:16) video: sahne ortadan kırpılır, kenarlar görünmez. */
   vertical?: boolean;
+  /** 3D sahne (world modu): kamera her çekimde hareket eder; yönetmen hareketi anlatıma göre seçer (camera.move). */
+  world?: boolean;
   /** Ekrandaki sunucunun kadro kimliği (karakter bankasından): anlatımı o konuşur. */
   presenter?: string;
 }
@@ -345,6 +347,13 @@ export const STAGING_RULES = `Staging (code does the physics — do not give pix
 - Speech and thought bubbles are drawn by code: when a character's words or thoughts are the point of the shot (a quoted reply, a claim, an order, a question they ask, what a chatbot answers), give that character "say": the words (at most 8, in the episode language, never the narration sentence), kind "speech" or "thought", start/end. Code puts the bubble beside their head with its tail to the mouth. Never request a speech-bubble prop: an empty bubble icon is dropped. A thing that cannot speak (a company, a court) has no bubble: show its words on a screen, a document or a "quote" text.
 - Group people at different x (at least ~250 px apart at the same depth) or different depths; never stack them. A prop that draws a group of people (a committee, crowd, audience) has faces of its own: stand characters beside it, never in front of it. Likewise a board, screen, poster or sign whose writing or picture the shot is about: the character stands beside it (pointing or writing), never in front of the writing.
 - A character appears at most once per shot (code drops copies). For more people than the cast (an army, an audience, protesters, a market, a team, a court) set "crowd": code draws anonymous extras in rows at the back of the room (choose size, action, dress, headwear, colour; side "left"/"right" keeps the other half free for a board, stage or screen). Keep cast characters in front of the crowd (depth 0.8 or less). Never clone one character to fake several people and never draw a crowd as a prop.`;
+
+/**
+ * 3D sahnede kamera hareketinin kuralı (world modu, 28 Kas): kamera her çekimde hareket eder, yönetmen hareketi
+ * anlatıma göre seçer. Verilmezse kod çekimin içeriğinden seçer (video world.ts shotMove). Gerçek planlarda ölçülmedi.
+ */
+export const WORLD_CAMERA_RULE =
+  "- 3D SCENE: every shot is drawn in 3D and the camera always moves a little through the room. Set camera.move to the move that serves the shot: push_in on a key object or a face when a detail or a realisation matters, pull_out to reveal a place or a group after a detail, orbit_left/orbit_right around two people talking or around a machine worth seeing from more than one side, slide_left/slide_right alongside someone walking (their direction) or along a row of things, rise to open on a place, lower to settle on the people. The direction is the camera's own travel. push_in and pull_out follow your zoom: zoomTo above zoomFrom is a push. Vary the move between consecutive shots.";
 
 /** Bir sahnenin tüm çekimlerini kısa vektör tarifleri olarak planlar. */
 export function vectorDirector(
@@ -393,7 +402,7 @@ ${
           ? `- VERTICAL VIDEO (9:16): the 1920×1080 canvas is shown centre-cropped, only about x 240–1680 is visible. Keep every character, prop and text inside x 360–1560; stack instead of spreading side by side; at most 2 characters per shot; prefer medium shots and close-ups.
 `
           : ""
-      }- mood sets the colour grade: day, warm (nostalgia, success), cool (tension, technology), night, dramatic (twist, crisis), neutral. Follow the emotional arc.
+      }${input.world ? `${WORLD_CAMERA_RULE}\n` : ""}- mood sets the colour grade: day, warm (nostalgia, success), cool (tension, technology), night, dramatic (twist, crisis), neutral. Follow the emotional arc.
 - ambience must fit the place: rain/snow outdoors, dust in old rooms, flicker for lamp light, rays for sunlight, fog for night or mystery, embers near fire, confetti only for a celebration moment (a launch, a win, a record), else none.
 Visual style: ${style.artStyle}.${lessonsBlock(input.lessons)}`,
       prompt: `Assets:

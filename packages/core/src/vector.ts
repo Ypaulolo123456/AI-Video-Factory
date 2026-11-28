@@ -449,6 +449,14 @@ export const VectorShot = z.object({
       /** Yakın çekimde odak noktası (1920×1080 tuval); yoksa kadraj merkezi. */
       focusX: z.number().optional(),
       focusY: z.number().optional(),
+      /**
+       * 3D sahnede kameranın kendi hareketi (world modu, 28 Kas; 2D'de yok sayılır): yön kameranın gidişidir. Verilmezse kod
+       * çekimin içeriğinden seçer (world.ts shotMove). Durmak seçenek değil: kamera hep hareket eder.
+       */
+      move: z
+        .enum(["orbit_left", "orbit_right", "push_in", "pull_out", "slide_left", "slide_right", "rise", "lower"])
+        .optional()
+        .describe("3D scenes only: how the camera itself travels during the shot (its own direction of travel)"),
     })
     .default({ zoomFrom: 1, zoomTo: 1.06, panX: 0 }),
   /** Manim tahtası (formül/grafik); tahta sahnenin ortasında, karakterler yanlarında durur. */

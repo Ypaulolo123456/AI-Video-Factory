@@ -268,3 +268,24 @@ describe("3D sahne: büyüteç", () => {
     expect(container.querySelector('[data-callout="cup"]')).not.toBeNull();
   });
 });
+
+describe("3D sahne: kamera hareketi anlatımdan", () => {
+  const setupOf = (vec: Record<string, unknown>) => {
+    const v = visual(vec);
+    return worldSetup(shotModel(visualVector(v, ASSETS, 30)!, ASSETS, "outline", 1920, 1080, false, 10), "s1-sh1");
+  };
+  it("yönetmenin hareketi uygulanır; yürüyen varsa onun yönünde kayar; yakın çekimde nesneye yaklaşır", () => {
+    const wide = { camera: { zoomFrom: 1, zoomTo: 1, panX: 0 } };
+    expect(setupOf({ ...wide, camera: { ...wide.camera, move: "orbit_left" }, layers: [{ asset: "ann", x: 900, depth: 0.4 }] }).move).toMatchObject({ kind: "arc" });
+    expect(setupOf({ ...wide, camera: { ...wide.camera, move: "orbit_left" }, layers: [{ asset: "ann", x: 900, depth: 0.4 }] }).move.amount).toBeLessThan(0);
+    const walk = setupOf({ ...wide, layers: [{ asset: "ann", x: 1300, depth: 0.4, anims: [{ type: "walk", start: 0, end: 1, toX: 600 }] }, { asset: "robo", x: 400, depth: 0.4 }] });
+    expect(walk.move.kind).toBe("truck");
+    expect(walk.move.amount).toBeLessThan(0);
+    const close = setupOf({ camera: { zoomFrom: 1.8, zoomTo: 2, panX: 0, focusX: 1600, focusY: 700 }, key: 1, layers: [{ asset: "ann", x: 900, depth: 0.4 }, { asset: "tv", x: 1600, depth: 0.3 }] });
+    expect(close.move.kind).toBe("push");
+    // Katmanı kalmamış anahtar nesne konu sayılmaz (kişiye yakın çekim: yörünge).
+    const v = visual({ camera: { zoomFrom: 1.8, zoomTo: 2, panX: 0 }, layers: [{ asset: "ann", x: 900, depth: 0.4 }] });
+    const model = shotModel(visualVector(v, ASSETS, 30)!, ASSETS, "outline", 1920, 1080, false, 10);
+    expect(worldSetup({ ...model, subject: undefined, spec: { ...model.spec, key: 7 } }, "s1-sh1").move.kind).not.toBe("push");
+  });
+});
