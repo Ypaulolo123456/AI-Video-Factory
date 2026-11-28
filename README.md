@@ -13,6 +13,7 @@ Turn a topic into a narrated, animated YouTube video. Claude agents write the st
 ## What you can make
 
 - **Four visual modes:** rigged vector animation, moving stills, a mix of stills and AI clips, or fully generated clips.
+- **3D scenes (experimental):** a vector episode can be drawn in 3D with three.js: characters become 3D figures, desks, seats and laptops are built in 3D, rooms and objects come from the episode's own drawings, and the camera moves in every shot.
 - **64 style packs:** consistent palettes, drawing rules and textures, with reusable characters, presenters and series settings.
 - **Narrated videos in multiple languages:** synchronized captions, lip sync, music and sound effects. The Studio supports English and Turkish.
 - **A publishing package:** video, `.srt` subtitles, title, description, chapters, tags, thumbnail and a vertical Short from horizontal episodes.
@@ -93,7 +94,8 @@ A narrated, illustrated video on any subject, 16:9 or 9:16.
   - Vector mode only:
     - side views while walking;
     - reverse angles of rooms used often;
-    - set dressing, which adds pieces of furniture to empty rooms.
+    - set dressing, which adds pieces of furniture to empty rooms;
+    - 3D scene (experimental, off by default): the same episode drawn in 3D, with a camera that orbits, pushes in or slides in every shot.
 
 **Steps** (✋ marks where production waits for you)
 1. A style is picked. Agents research the story and write the script.
@@ -150,6 +152,7 @@ pnpm ys episode new --topic "Ottoman coffeehouse bans" --lang en --minutes 3 --m
 | `--vertical` | Make a 9:16 episode. |
 | `--no-captions`, `--no-qa`, `--no-realism`, `--no-reverse-views`, `--no-set-dressing` | Turn off the matching switch. |
 | `--side-views` | Turn on side views while walking. |
+| `--world` | Draw a vector episode as a 3D scene. |
 | `--manual` | Stop at every approval. |
 
 Without `--manual` the CLI approves the script and concept by itself. The render still waits while any scene is below the frame-check bar.

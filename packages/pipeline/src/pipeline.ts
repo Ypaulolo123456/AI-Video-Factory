@@ -119,6 +119,7 @@ import { acquireLock } from "./lock.ts";
 import { CHARACTER_BANK_ID, listLibraryCharacters, noteCharacterUse, seriesMascots, withBankChoice, type LibraryCharacter } from "./library.ts";
 import { loadCustomStyle } from "./custom-styles.ts";
 import { lineStyleOf, onScreen } from "./state.ts";
+import { figureFinishOf, NOT_HUMAN } from "./world-mode.ts";
 import { seriesEpisodeIds, seriesOf, seriesStylePack } from "./series.ts";
 import { EpisodeRepo } from "./actions.ts";
 import { loadLessons, mergeLessons, saveLessons, topLessons, type LessonBook } from "./lessons.ts";
@@ -1310,12 +1311,14 @@ export class EpisodePipeline {
    * kullanılır, bölüm durmaz. Stüdyo'da seçim değişmiş olabilir: kare ve timeline aşamaları da eksikleri tamamlar.
    */
   private async figures(state: EpisodeState, stage: Stage): Promise<void> {
-    const finish = stylePackOf(state.style?.pack)?.figure;
+    const finish = figureFinishOf(state);
     if (!finish) return;
     // Figürlü pakette konsept aşaması ve sonrası: kadro ve seçimler var.
     const selected = state.concept!.selected;
     const keys: string[] = [];
     for (const c of state.cast!.characters.filter((x) => selected[x.id])) {
+      // 3D sahnede insan olmayan karakter (robot, maskot, hayvan) çizimiyle kalır: figür tarifi yalnız insan kurar.
+      if (state.input.world && NOT_HUMAN.test(c.visualDescription)) continue;
       const key = selected[c.id]!.key;
       if (await this.ensureFigure(state, stage, key, c.name, c.visualDescription, finish)) keys.push(key);
     }
@@ -2667,6 +2670,9 @@ export class EpisodePipeline {
       const clean = sanitizeSvg(new TextDecoder().decode(await this.bytes(key)));
       const size = svgSize(clean);
       const meta = VectorAssetMeta.parse((await getJson(this.deps.store, `${key}.json`)) ?? {});
+      // Figür tarifi yalnız figürlü pakette ya da 3D sahnede kullanılır: kütüphanedeki karakterin başka bir 3D bölümden
+      // kalan tarifi 2D bölümü 3D'ye çevirmez.
+      if (!figureFinishOf(state)) delete meta.figure;
       // Kütüphanedeki eski varlıklar da zeminsiz gömülsün (yeniden çizdirmeden).
       out[id] = { id, kind, svg: kind === "background" || meta.exact ? clean : stripBackdrop(clean, size), ...size, meta };
     };

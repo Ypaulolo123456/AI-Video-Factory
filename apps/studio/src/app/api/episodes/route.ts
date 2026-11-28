@@ -45,6 +45,7 @@ interface CreateBody {
   qa?: boolean;
   realism?: boolean;
   sideViews?: boolean;
+  world?: boolean;
   reverseViews?: boolean;
   setDressing?: boolean;
   captions?: boolean;
@@ -227,6 +228,8 @@ export async function POST(req: Request) {
     qa: body.qa !== false,
     realism: body.realism !== false,
     sideViews: body.sideViews === true,
+    // 3D sahne yalnız vektör modunda.
+    ...(body.world === true && motionMode === "vector" ? { world: true } : {}),
     // Ters açı (vektör modunda çok kullanılan odalar); gönderilmezse açık.
     reverseViews: body.reverseViews !== false,
     // Set eşyası (vektör modunda mekân başına döneme uygun mobilya); gönderilmezse açık.

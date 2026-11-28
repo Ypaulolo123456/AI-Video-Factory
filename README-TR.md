@@ -13,6 +13,7 @@ Bir konudan seslendirilmiş, animasyonlu YouTube videosu üretin. Claude ajanlar
 ## Neler yapabilirsiniz?
 
 - **Dört görsel mod:** iskeletli vektör animasyon, hareketli sabit görseller, görsel ve AI klip karışımı veya tamamen üretilmiş klipler.
+- **3D sahneler (deneysel):** vektör bölüm three.js ile 3D çizilebilir: karakterler 3D figür olur, masa, oturak ve dizüstü 3D kurulur, oda ve nesneler bölümün kendi çizimlerinden gelir, kamera her çekimde hareket eder.
 - **64 stil paketi:** tutarlı palet, çizim kuralları ve dokular; yeniden kullanılabilen karakterler, sunucular ve seri ayarları.
 - **Birden fazla dilde seslendirilmiş video:** eşzamanlı altyazı, dudak hareketi, müzik ve ses efektleri. Stüdyo Türkçe ve İngilizce kullanılabilir.
 - **Yayın paketi:** video, `.srt` altyazı, başlık, açıklama, bölümler, etiketler, kapak görseli ve yatay bölümlerden dikey Short.
@@ -93,7 +94,8 @@ Herhangi bir konuda seslendirilmiş, görselli bir video; 16:9 ya da 9:16.
   - Yalnız vektör modda:
     - yürürken yandan görünüm;
     - sık kullanılan odaların ters açısı;
-    - set dekoru: boş odalara mobilya parçaları ekler.
+    - set dekoru: boş odalara mobilya parçaları ekler;
+    - 3D sahne (deneysel, varsayılan kapalı): aynı bölüm 3D çizilir, kamera her çekimde döner, yaklaşır ya da kayar.
 
 **Adımlar** (✋ üretimin sizi beklediği yerler)
 1. Stil seçilir. Ajanlar hikâyeyi araştırıp senaryoyu yazar.
@@ -150,6 +152,7 @@ pnpm ys episode new --topic "Osmanlı'da kahvehane yasakları" --lang tr --minut
 | `--vertical` | 9:16 bölüm üretir. |
 | `--no-captions`, `--no-qa`, `--no-realism`, `--no-reverse-views`, `--no-set-dressing` | İlgili anahtarı kapatır. |
 | `--side-views` | Yürürken yandan görünümü açar. |
+| `--world` | Vektör bölümü 3D sahne olarak çizer. |
 | `--manual` | Her onayda durur. |
 
 `--manual` olmadan CLI senaryoyu ve konsepti kendisi onaylar. Ancak barajın altında sahne kaldıkça render yine bekler.

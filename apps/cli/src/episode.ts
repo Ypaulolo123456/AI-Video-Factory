@@ -39,6 +39,8 @@ export interface EpisodeArgs {
   noQa?: boolean;
   noRealism?: boolean;
   sideViews?: boolean;
+  /** 3D sahne (yalnız vektör modunda). */
+  world?: boolean;
   noReverseViews?: boolean;
   noSetDressing?: boolean;
   noCaptions?: boolean;
@@ -215,6 +217,7 @@ export async function episodeCommand(
         qa: !args.noQa,
         realism: !args.noRealism,
         sideViews: args.sideViews === true,
+        ...(args.world === true && parseMotion(args.motion) === "vector" ? { world: true } : {}),
         reverseViews: !args.noReverseViews,
         setDressing: !args.noSetDressing,
         captions: !args.noCaptions,

@@ -78,7 +78,7 @@ Komutlar:
   episode audit <id>                mevcut videoyu ücretsiz denetle (yeniden render yok)
     episode audit-voice <id>          mevcut konuşma kayıtlarını müzikten bağımsız denetle
   episode compare-style <id>        mevcut videoyu kaydedilmiş referansla karşılaştır
-              new için: [--motion animated|mixed|still|vector] [--manual: onaylarda dur] [--no-qa: kare kontrolü kapalı] [--no-realism: gerçeklik denetimi kapalı] [--side-views: yürüyen karakterlere yan görünüş] [--no-reverse-views: odalara ters açı çizilmez] [--no-set-dressing: odalara set eşyası konmaz] [--no-captions: altyazı videoya gömülmez, yalnız .srt] [--line outline|flat|sketch|ink]
+              new için: [--motion animated|mixed|still|vector] [--manual: onaylarda dur] [--no-qa: kare kontrolü kapalı] [--no-realism: gerçeklik denetimi kapalı] [--side-views: yürüyen karakterlere yan görünüş] [--world: 3D sahne, vektör modunda; karakterler 3D figür, kamera hareketli] [--no-reverse-views: odalara ters açı çizilmez] [--no-set-dressing: odalara set eşyası konmaz] [--no-captions: altyazı videoya gömülmez, yalnız .srt] [--line outline|flat|sketch|ink]
               [--series "Seri adı"] [--style-pack auto|custom|<paket>]  (paketler: pnpm ys styles)
               [--presenter <banka kimliği>] [--with <kimlik,kimlik>]  bankadan sunucu/karakter (vektör; bölüm onların stiline geçer)
   render-demo                       API'siz yerel Remotion testi (FFmpeg görselleri)
@@ -152,6 +152,7 @@ async function main(): Promise<void> {
       "no-qa": { type: "boolean", default: false },
       "no-realism": { type: "boolean", default: false },
       "side-views": { type: "boolean", default: false },
+      world: { type: "boolean", default: false },
       "no-captions": { type: "boolean", default: false },
       "no-reverse-views": { type: "boolean", default: false },
       "no-set-dressing": { type: "boolean", default: false },

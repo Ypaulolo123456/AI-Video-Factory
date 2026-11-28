@@ -416,6 +416,9 @@ const tr = {
   "form.setDressing": "Odalara set eşyası",
   "form.setDressing.hint":
     "Her mekâna o yere ve döneme uygun en çok 2 büyük eşya (kitaplık, dolap, uzun saksı) seçilir ve bir kez çizilir; geniş ve orta çekimlerde eylemin arkasında hep aynı yerde durur (eşya başına ~$0.05, kütüphanede olan ücretsiz).",
+  "form.world": "3D sahne (deneysel)",
+  "form.world.hint":
+    "Sahneler three.js ile 3D çizilir: karakterler 3D figür, masa, oturak ve dizüstü 3D, oda ve öteki nesneler çizimden; kamera her çekimde yavaşça döner, yaklaşır ya da kayar. Her insan karaktere bir figür tarifi hazırlanır (ucuz ajan, kütüphanede saklanır).",
   "form.sideViews": "Yürürken yan görünüş",
   "form.sideViews.hint":
     "Vektör modunda yürüyen karakterlere ikinci (yandan) çizim yapılır, yürürken ona döner. Karakter başına bir çizim + kalite denetimi (~$0,15–0,35 Claude), kütüphanede saklanır.",
@@ -1452,6 +1455,9 @@ const en: Record<MessageKey, string> = {
   "form.setDressing": "Set dressing for rooms",
   "form.setDressing.hint":
     "Every place gets up to 2 large pieces that fit the place and period (a bookcase, a cabinet, a tall plant), drawn once; in wide and medium shots they stand behind the action, always in the same spot (~$0.05 per piece, free when it is already in the library).",
+  "form.world": "3D scene (experimental)",
+  "form.world.hint":
+    "Scenes are drawn in 3D with three.js: characters are 3D figures, desks, seats and laptops are 3D, the room and other objects come from the drawings; the camera slowly orbits, pushes in or slides in every shot. Every human character gets a figure recipe (cheap agent, kept in the library).",
   "form.sideViews": "Side view when walking",
   "form.sideViews.hint":
     "In vector mode, walking characters get a second (profile) drawing and turn to it while walking. One drawing + quality check per character (~$0.15–0.35 Claude), kept in the library.",

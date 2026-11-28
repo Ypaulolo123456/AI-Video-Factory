@@ -233,6 +233,7 @@ export function buildTimeline(
     typography: typographyForStyle(state.style, state.input.lang),
     lineStyle: lineStyleOf(state),
     texture: state.style?.texture ?? stylePackOf(state.style?.pack ?? "")?.texture ?? "none",
+    ...(state.input.world ? { world: true } : {}),
   };
 }
 

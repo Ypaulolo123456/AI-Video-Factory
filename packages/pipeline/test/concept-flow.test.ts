@@ -157,7 +157,7 @@ const input: EpisodeInput = {
   motionMode: "vector",
 };
 
-async function setup(score: () => number, pack = "flat-explainer", reference?: string) {
+async function setup(score: () => number, pack = "flat-explainer", reference?: string, world = false) {
   const store: AssetStore = new FsAssetStore(mkdtempSync(join(tmpdir(), "ys-concept-")));
   const calls: Calls = { designer: [], planner: 0, gate: 0, figure: [], seen: [] };
   const pipeline = new EpisodePipeline({
@@ -168,11 +168,14 @@ async function setup(score: () => number, pack = "flat-explainer", reference?: s
     agentDeps: { queryFn: fakeClaude(score, calls) },
   });
   const state: EpisodeState = {
-    ...newEpisodeState(input),
+    ...newEpisodeState(world ? { ...input, world: true } : input),
     style: styleFromPack(stylePackOf(pack)!),
     script: { title: "t", scenes: [] } as never,
     cast: {
-      characters: [{ id: "c1", name: "Rider", kind: "person", role: "rider", visualDescription: "young rider", scenes: [], ...(reference ? { reference } : {}) }],
+      characters: [
+        { id: "c1", name: "Rider", kind: "person", role: "rider", visualDescription: "young rider", scenes: [], ...(reference ? { reference } : {}) },
+        ...(world ? [{ id: "c2", name: "Bolt", kind: "person" as const, role: "helper", visualDescription: "a friendly robot with round eyes", scenes: [] }] : []),
+      ],
       locations: [{ id: "l1", name: "Station", visualDescription: "relay station", scenes: [] }] as never,
     },
     done: { style: "x", story: "x", script: "x", cast: "x" },
@@ -264,6 +267,20 @@ describe("konsept akışı (sahte Claude)", () => {
     expect(previews.calls).toHaveLength(3);
     expect(state.figurePreviews![key]).toBe(key.replace(/\.svg$/, ".figure.png"));
     expect(state.activity!.some((a) => a.msg.includes("3D figür önizlemesi: 1 figür"))).toBe(true);
+  });
+
+  it("3D sahnede düz pakette de insan karakter mat figür alır; robot çizimiyle kalır; 2D bölüm kütüphanedeki tarifi gömmez", async () => {
+    previews.mode = "ok";
+    const { store, calls, pipeline, id } = await setup(() => 9, "flat-explainer", undefined, true);
+    const state = await pipeline.run(id, { until: "concept" });
+    const rider = VectorAssetMeta.parse(await getJson(store, `${state.concept!.selected.c1!.key}.json`));
+    expect(rider.figure).toMatchObject({ finish: "matte" });
+    expect(VectorAssetMeta.parse(await getJson(store, `${state.concept!.selected.c2!.key}.json`)).figure).toBeUndefined();
+    expect(calls.figure).toEqual([1]);
+    const assetsOf = (s: EpisodeState) => (pipeline as unknown as { vectorAssets(s: EpisodeState, stage: string): Promise<Record<string, { meta: { figure?: unknown } }>> }).vectorAssets.call(pipeline, s, "timeline");
+    expect((await assetsOf(state)).c1!.meta.figure).toBeDefined();
+    // Aynı karakter 2D bölümde: tarif gömülmez (karakter SVG kuklası olarak çizilir).
+    expect((await assetsOf({ ...state, input: { ...state.input, world: false } })).c1!.meta.figure).toBeUndefined();
   });
 
   it("figür tarifi kurulamazsa SVG çizimle sürer, bölüm durmaz", async () => {

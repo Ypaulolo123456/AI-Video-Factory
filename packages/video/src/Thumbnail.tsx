@@ -31,6 +31,7 @@ export function Thumbnail({ timeline, shotId, side, title }: ThumbnailProps) {
           texture={timeline.texture}
           typography={timeline.typography}
           insets={false}
+          world={timeline.world === true}
         />
       ) : (
         visual && <Img src={staticFile(visual.assetUrl)} style={{ width: "100%", height: "100%", objectFit: visual.fit ?? "cover" }} />

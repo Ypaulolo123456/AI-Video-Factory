@@ -75,6 +75,12 @@ describe("render parçaları: anahtarlar", () => {
     expect((await keysOf(base(), "c2")).every((k, i) => k !== a[i])).toBe(true);
   });
 
+  it("3D sahne açıkken her parçanın anahtarı değişir; kapalıyken eskisiyle aynı", async () => {
+    const a = await keysOf(base());
+    expect(await keysOf({ ...base(), world: false })).toEqual(a);
+    expect((await keysOf({ ...base(), world: true })).every((k, i) => k !== a[i])).toBe(true);
+  });
+
   it("çekim değişince kendi parçası ve geçişle üstüne bindiği sonraki parça değişir; ötekiler önbellekten", async () => {
     const a = await keysOf(base());
     const t = base();

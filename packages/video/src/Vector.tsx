@@ -23,6 +23,7 @@ import {
   workBoard,
   workSurface,
   workTopOf,
+  type FigureSpec,
   type LineStyle,
   type PlacedLayer,
   PARTICLE_EFFECTS,
@@ -45,12 +46,12 @@ import {
   textureLayer,
   VERTICAL_SAFE,
 } from "@ys/core";
-import { useMemo, type CSSProperties, type ReactElement } from "react";
+import { useCallback, useMemo, useState, type CSSProperties, type ReactElement } from "react";
 import { AbsoluteFill, Easing, Img, interpolate, random, useCurrentFrame, useVideoConfig } from "remotion";
 import { inkPlates, plateOpacity, printProgress } from "./style-material.ts";
-import { drawCss, drawPlan } from "./drawOn.ts";
+import { drawCss, drawPlan, type DrawPlan } from "./drawOn.ts";
 import { PAPER, paperOf, translucentShare, withPaper } from "./paperBase.ts";
-import { coverIn, drawnBottom, gridFor, hollowBacked, luminance as lightness, screenBox, screenFor, screenSvg, tableTopOf, type ScreenPerson } from "./screen.ts";
+import { coverIn, drawnBottom, gridFor, hollowBacked, luminance as lightness, screenBox, screenFor, screenSvg, tableTopOf, type ScreenPerson, type ScreenRect } from "./screen.ts";
 import { cameraDrift, depthOfField, lensScale, motionBlur, screenGlow } from "./lens.ts";
 import { keyLight, lightOf } from "./light.ts";
 import { isMaterialEntrance, visualVector } from "./entrance.ts";
@@ -59,6 +60,9 @@ import { Crowd, crowdFigures, crowdZ, type CrowdFigure } from "./crowd.tsx";
 import { armBeats, BEAT, pulseAt, speechBeats, strokeAt } from "./beats.ts";
 import { CALLOUT, CALLOUT_SPOTS, calloutBlocked, calloutCost, calloutScale, calloutTarget, isFurniture, leaderTip, overlap, type Box } from "./callout.ts";
 import { Figure3D } from "./Figure3D.tsx";
+import { WorldRoom, WorldStage, type FigureState } from "./World3D.tsx";
+import { faceKeep, moveFor, shiftOf, stageCam, toScreen, unproject, viewAt as worldView, worldItems, worldLayers, type Crop, type Raster, type StageCam, type WorldBox, type WorldItem, type WorldLayer, type WorldMove } from "./world.ts";
+import { mainColour } from "./world3d.ts";
 import { clapClosed, GESTURE_RHYTHM, penDown, typingTaps } from "./gesture-timing.ts";
 import { Globe3D } from "./Globe3D.tsx";
 import { SceneEffects, SceneIllustrations } from "./SceneEffects.tsx";
@@ -2318,6 +2322,130 @@ const CONTACT_SHADOW: CSSProperties = {
   background: "radial-gradient(closest-side, rgba(20,14,10,0.42), rgba(20,14,10,0))",
 };
 
+/** Katmanın çizimi ve o anki kuralları (layerMarkup): 2D katman ve 3D sahnenin levhası aynı çizimi kullanır. */
+export interface LayerMarkup {
+  /** Kutuya oturtulmuş, kimlikleri önekli çizim (kaş, ağız şekilleri, elle çizim işaretleri dahil). */
+  svg: string;
+  /** O anın kuralları: iskelet pozu, konuşan ağız, klavyedeki eller (elle çizimin CSS'i plan ile ayrıca). */
+  css: { rig: string; speak: string; hands: string };
+  /** Ekran içeriği (kutu içi konum ve SVG). */
+  face?: { box: Bounds & { k: number }; svg: string };
+  rect?: ScreenRect;
+  figure?: FigureSpec;
+  plan?: DrawPlan;
+  pose?: Motion["pose"];
+}
+
+/** Ağır adımların önbelleği (paper.js ölçümleri, ekran yazısı): aynı girdide aynı sonuç; sınırlı boyda. */
+const markupCache = new Map<string, unknown>();
+function cached<T>(key: string, make: () => T): T {
+  if (markupCache.has(key)) return markupCache.get(key) as T;
+  const value = make();
+  if (markupCache.size > 256) markupCache.delete(markupCache.keys().next().value!);
+  markupCache.set(key, value);
+  return value;
+}
+
+/**
+ * Katmanın o anki çizimi: Layer'ın SVG'si ve kuralları (3D sahnede kukla ve elle çizilen nesne her karede bundan
+ * rasterlanır). Ekran içeriği, elle çizim planı ve konuşan ağız şekilleri girdileriyle önbelleklenir.
+ */
+export function layerMarkup({
+  layer,
+  asset,
+  motion,
+  prefix,
+  paper,
+  draw,
+  zoom = 1,
+  person,
+  w,
+  h,
+  hands,
+}: {
+  layer: VectorLayer;
+  asset: VectorAsset;
+  motion: Motion;
+  prefix: string;
+  paper?: string | undefined;
+  draw?: number | undefined;
+  zoom?: number;
+  person?: ScreenPerson | undefined;
+  w: number;
+  h: number;
+  hands?: "behind" | { top: number } | undefined;
+}): LayerMarkup {
+  // Ekranın bu çekimdeki içeriği çizimin kendi ekranının üstüne (screen.ts); ekranı bulunamayan nesnede çizilmez.
+  const rect = layer.screen && asset.kind === "prop" ? screenFor(asset) : undefined;
+  const face =
+    rect && layer.screen
+      ? cached(`face|${asset.id}|${asset.svg.length}|${JSON.stringify(layer.screen)}|${w}|${h}|${person?.svg.length ?? 0}|${prefix}|${zoom}`, () => {
+          const box = screenBox(asset.svg, rect, w, h);
+          // Yazı karede okunur boyda kalsın: ekran kameranın en büyük yaklaşmasıyla görünür (zoom).
+          return { box, svg: screenSvg(layer.screen!, box.w, box.h, { fill: rect.fill, rx: rect.rx * box.k, person, prefix: `${prefix}s-`, scale: zoom }) };
+        })
+      : undefined;
+  const { pose } = motion;
+  // 3D figür: SVG yerine three.js kuklası (yürürken kendisi yana döner). WebGL açılamazsa SVG pozuyla birlikte yedek
+  // olarak gösterilir.
+  const figure = asset.meta.figure;
+  // Kaşlar sol ve sağa ayrılır: ifadenin eğimi her kaşı kendi ortasında döndürür (3D figürün kaşları kendisinde).
+  const look = motion.side ?? asset;
+  const split = figure ? undefined : browsFor(look);
+  // Kaşları ayrılmış, burnu gruplanmış, boynu gövdenin arkasına alınmış çizim (3D figürün yedeği çizimin kendisi).
+  // Suluboyada boyanın altında kâğıt: arkadaki oda kişinin ve nesnenin içinden görünmez.
+  const prefixed = prefixSvgIds(fitSvg(figure ? look.svg : paperedFor(look, paper), "meet"), prefix);
+  // Düşünen el yüzün önünde (yandan yürürken front yok: yan çizimde kol jesti uygulanmaz).
+  const raw = motion.front ? armInFront(prefixed, prefix, motion.front) : prefixed;
+  const shaped = pose?.torso ? wrapTorso(raw, prefix) : raw;
+  // Elle çizim: öğeler bir kez işaretlenir (paper.js uzunlukları), her karede yalnız CSS değişir.
+  const drawing = draw !== undefined && !figure;
+  const plan = drawing ? cached(`plan|${prefix}|${shaped}`, () => drawPlan(shaped, `${prefix}d`)) : undefined;
+  const drawnSvg = plan?.svg ?? shaped;
+  // Konuşan ağız: şekiller bir kez ağzın yanına gizli konur; konuşurken çizimin ağzı gizlenir, o anın şekli görünür.
+  // Yan çizimin ve 3D figürün ağzı ölçülmez.
+  const mouth = !figure && !motion.side && opensMouth(layer) ? faceFor(asset).mouth : undefined;
+  const mood = EXPRESSIONS[layer.expression ?? "neutral"].mood;
+  const mouths = mouth ? cached(`mouth|${prefix}|${mood}|${drawnSvg}`, () => withMouths(drawnSvg, prefix, mouth, mood)) : undefined;
+  const svg = mouths ?? drawnSvg;
+  const ids = mouthIds(prefix);
+  // Konuşan ağız şekli çizimin ağzıyla birlikte yana kayar (konuşulana dönük baş, başını sallama).
+  const mouthTx = motion.pose?.mouth?.tx ?? 0;
+  const shift = mouthTx ? `;transform:translateX(${mouthTx.toFixed(2)}px)` : "";
+  const speakCss = mouths && motion.speak ? `#${ids.mouth}{visibility:hidden}#${ids.shape(motion.speak)}{display:inline${shift}}` : "";
+  // Eller çoğu çizimde ön kolun içinde; içinde olmayanlar da (76 çizimin 3'ü) seçilir.
+  const handsCss = hands ? `${["forearm-l", "forearm-r", "hand-l", "hand-r"].map((part) => `#${prefix}${part}`).join(",")}{visibility:${hands === "behind" ? "hidden" : "visible"}}` : "";
+
+  // İskeletli karakterde parça dönüşleri kimlik seçicisiyle uygulanır (dönme noktaları RIG'de sabit).
+  const rigCss = pose
+    ? Object.entries(pose)
+        .map(([k, v]) => {
+          const pivots = (motion.side ? RIG_SIDE : RIG).pivots;
+          // Kaş kendi ortasında döner; ayrılamayan çizimde kaşın tek parçası yok (kural yazılmaz).
+          const brow = k.startsWith("brow-") ? split?.centres[k as BrowPart] : undefined;
+          if (k.startsWith("brow-") && !brow) return "";
+          const [pivotX, py] = brow ?? (k === "torso" ? pivots.body : k === "nose" || k === "pupils" ? pivots.eyes : pivots[k as RigPart]);
+          // Bilekte dönen el (handRoll) ön kolun ekseninde aynalanır: dönme noktası eksene alınır, kayma telafi edilir.
+          const axis = k.startsWith("hand-") && v.sx !== 1 ? wristsFor(look)[k.slice(-1) as "l" | "r"] : undefined;
+          const px = axis ?? pivotX;
+          const d = px - pivotX;
+          const a = (v.rotate * Math.PI) / 180;
+          const tx = v.tx + d * (Math.cos(a) - 1);
+          const ty = v.ty + d * Math.sin(a);
+          // Kısalan üst kol (kameraya uzanan) ön kolu bozmaz: ön kol üst kolun ölçeğini dirsekte geri alır, yalnız
+          // dirsek omza yaklaşır (ön kol üst kola göre döndüğü için kendi ölçeğiyle geri almak onu eğerdi).
+          const up = k.startsWith("forearm-") ? pose[`arm-${k.slice(-1)}` as RigPart] : undefined;
+          const undo = up && (up.sx !== 1 || up.sy !== 1) ? `scale(${(1 / up.sx).toFixed(4)}, ${(1 / up.sy).toFixed(4)}) ` : "";
+          const transform = `${undo}translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) rotate(${v.rotate.toFixed(2)}deg) scale(${v.sx.toFixed(3)}, ${v.sy.toFixed(3)})`;
+          const rule = `{transform:${transform};transform-origin:${px}px ${py}px;transform-box:view-box}`;
+          // Gövdenin arkasına alınan boyun başla aynı dönüşümü alır (neckBehind: başın kardeşi).
+          return `#${prefix}${k}${rule}${k === "head" ? `#${prefix}neck${rule}` : ""}`;
+        })
+        .join("")
+    : "";
+  return { svg, css: { rig: rigCss, speak: speakCss, hands: handsCss }, ...(face ? { face } : {}), ...(rect ? { rect } : {}), ...(figure ? { figure } : {}), ...(plan ? { plan } : {}), ...(pose ? { pose } : {}) };
+}
+
 function Layer({
   layer,
   asset,
@@ -2362,72 +2490,11 @@ function Layer({
   paper?: string | undefined;
 }) {
   const { width: w, height: h } = placed;
-  // Ekranın bu çekimdeki içeriği çizimin kendi ekranının üstüne (screen.ts); ekranı bulunamayan nesnede çizilmez.
-  const rect = layer.screen && asset.kind === "prop" ? screenFor(asset) : undefined;
-  const face = useMemo(() => {
-    if (!rect || !layer.screen) return undefined;
-    const box = screenBox(asset.svg, rect, w, h);
-    // Yazı karede okunur boyda kalsın: ekran kameranın en büyük yaklaşmasıyla görünür (zoom).
-    return { box, svg: screenSvg(layer.screen, box.w, box.h, { fill: rect.fill, rx: rect.rx * box.k, person, prefix: `${prefix}s-`, scale: zoom }) };
-  }, [rect, layer.screen, asset.svg, w, h, person, prefix, zoom]);
-  const { tr, pose } = motion;
-  // 3D figür: SVG yerine three.js kuklası (yürürken kendisi yana döner). WebGL açılamazsa SVG pozuyla birlikte yedek
-  // olarak gösterilir.
-  const figure = asset.meta.figure;
-  // Kaşlar sol ve sağa ayrılır: ifadenin eğimi her kaşı kendi ortasında döndürür (3D figürün kaşları kendisinde).
-  const look = motion.side ?? asset;
-  const split = figure ? undefined : browsFor(look);
-  // Kaşları ayrılmış, burnu gruplanmış, boynu gövdenin arkasına alınmış çizim (3D figürün yedeği çizimin kendisi).
-  // Suluboyada boyanın altında kâğıt: arkadaki oda kişinin ve nesnenin içinden görünmez.
-  const prefixed = prefixSvgIds(fitSvg(figure ? look.svg : paperedFor(look, paper), "meet"), prefix);
-  // Düşünen el yüzün önünde (yandan yürürken front yok: yan çizimde kol jesti uygulanmaz).
-  const raw = motion.front ? armInFront(prefixed, prefix, motion.front) : prefixed;
-  const shaped = pose?.torso ? wrapTorso(raw, prefix) : raw;
-  // Elle çizim: öğeler bir kez işaretlenir (paper.js uzunlukları), her karede yalnız CSS değişir.
-  const drawing = draw !== undefined && !figure;
-  const plan = useMemo(() => (drawing ? drawPlan(shaped, `${prefix}d`) : undefined), [drawing, shaped, prefix]);
-  const drawnSvg = plan?.svg ?? shaped;
-  // Konuşan ağız: şekiller bir kez ağzın yanına gizli konur; konuşurken çizimin ağzı gizlenir, o anın şekli görünür.
-  // Yan çizimin ve 3D figürün ağzı ölçülmez.
-  const mouth = !figure && !motion.side && opensMouth(layer) ? faceFor(asset).mouth : undefined;
-  const mood = EXPRESSIONS[layer.expression ?? "neutral"].mood;
-  const mouths = useMemo(() => (mouth ? withMouths(drawnSvg, prefix, mouth, mood) : undefined), [drawnSvg, prefix, mouth, mood]);
-  const svg = mouths ?? drawnSvg;
-  const ids = mouthIds(prefix);
-  // Konuşan ağız şekli çizimin ağzıyla birlikte yana kayar (konuşulana dönük baş, başını sallama).
-  const mouthTx = motion.pose?.mouth?.tx ?? 0;
-  const shift = mouthTx ? `;transform:translateX(${mouthTx.toFixed(2)}px)` : "";
-  const speakCss = mouths && motion.speak ? `#${ids.mouth}{visibility:hidden}#${ids.shape(motion.speak)}{display:inline${shift}}` : "";
-  // Eller çoğu çizimde ön kolun içinde; içinde olmayanlar da (76 çizimin 3'ü) seçilir.
-  const handsCss = hands ? `${["forearm-l", "forearm-r", "hand-l", "hand-r"].map((part) => `#${prefix}${part}`).join(",")}{visibility:${hands === "behind" ? "hidden" : "visible"}}` : "";
-
-  // İskeletli karakterde parça dönüşleri kimlik seçicisiyle uygulanır (dönme noktaları RIG'de sabit).
-  const rigCss = pose
-    ? Object.entries(pose)
-        .map(([k, v]) => {
-          const pivots = (motion.side ? RIG_SIDE : RIG).pivots;
-          // Kaş kendi ortasında döner; ayrılamayan çizimde kaşın tek parçası yok (kural yazılmaz).
-          const brow = k.startsWith("brow-") ? split?.centres[k as BrowPart] : undefined;
-          if (k.startsWith("brow-") && !brow) return "";
-          const [pivotX, py] = brow ?? (k === "torso" ? pivots.body : k === "nose" || k === "pupils" ? pivots.eyes : pivots[k as RigPart]);
-          // Bilekte dönen el (handRoll) ön kolun ekseninde aynalanır: dönme noktası eksene alınır, kayma telafi edilir.
-          const axis = k.startsWith("hand-") && v.sx !== 1 ? wristsFor(look)[k.slice(-1) as "l" | "r"] : undefined;
-          const px = axis ?? pivotX;
-          const d = px - pivotX;
-          const a = (v.rotate * Math.PI) / 180;
-          const tx = v.tx + d * (Math.cos(a) - 1);
-          const ty = v.ty + d * Math.sin(a);
-          // Kısalan üst kol (kameraya uzanan) ön kolu bozmaz: ön kol üst kolun ölçeğini dirsekte geri alır, yalnız
-          // dirsek omza yaklaşır (ön kol üst kola göre döndüğü için kendi ölçeğiyle geri almak onu eğerdi).
-          const up = k.startsWith("forearm-") ? pose[`arm-${k.slice(-1)}` as RigPart] : undefined;
-          const undo = up && (up.sx !== 1 || up.sy !== 1) ? `scale(${(1 / up.sx).toFixed(4)}, ${(1 / up.sy).toFixed(4)}) ` : "";
-          const transform = `${undo}translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) rotate(${v.rotate.toFixed(2)}deg) scale(${v.sx.toFixed(3)}, ${v.sy.toFixed(3)})`;
-          const rule = `{transform:${transform};transform-origin:${px}px ${py}px;transform-box:view-box}`;
-          // Gövdenin arkasına alınan boyun başla aynı dönüşümü alır (neckBehind: başın kardeşi).
-          return `#${prefix}${k}${rule}${k === "head" ? `#${prefix}neck${rule}` : ""}`;
-        })
-        .join("")
-    : "";
+  const { tr } = motion;
+  const { svg, css, face, rect, figure, plan, pose } = layerMarkup({ layer, asset, motion, prefix, paper, draw, zoom, person, w, h, hands });
+  const rigCss = css.rig;
+  const speakCss = css.speak;
+  const handsCss = css.hands;
 
   // Alan derinliği ile büyüme bulanıklığı tek Gauss'ta birleşir; yönlü iz katmanın kendi SVG filtresinde.
   const soft = Math.hypot(blur, streak?.r ?? 0);
@@ -2446,7 +2513,7 @@ function Layer({
   // Yalnız ön kollar (klavyedeki eller): katmanın geri kalanı gizli, masanın üstünden aşağısı kırpılır.
   if (hands && hands !== "behind") Object.assign(style, { visibility: "hidden", clipPath: `inset(0 0 ${Math.max(0, (placed.y + tr.y - hands.top) / tr.scale).toFixed(2)}px 0)` });
   const glow = face && screenGlow(asset, layer.screen?.kind, face.box.w, face.box.h);
-  const plates = useMemo(() => craft?.material === "ink" && asset.kind === "prop" && !asset.meta.exact && !layer.screen && !drawing ? inkPlates(svg, prefix + "ink-") : undefined, [craft, asset.kind, asset.meta.exact, layer.screen, drawing, svg, prefix]);
+  const plates = useMemo(() => craft?.material === "ink" && asset.kind === "prop" && !asset.meta.exact && !layer.screen && !plan ? inkPlates(svg, prefix + "ink-") : undefined, [craft, asset.kind, asset.meta.exact, layer.screen, plan, svg, prefix]);
   const drawn = plates ? <div data-material="ink" style={{ width: "100%", height: "100%", isolation: "isolate" }}>
     {plates.map((plate, i) => <div key={i} data-ink-plate={i} style={{ position: "absolute", inset: 0, transform: `translate(${plate.x}px, ${plate.y}px)`, opacity: plateOpacity(progress, i, plates.length), mixBlendMode: "multiply" }} dangerouslySetInnerHTML={{ __html: plate.svg }} />)}
   </div> : <div style={{ width: "100%", height: "100%" }} dangerouslySetInnerHTML={{ __html: svg }} />;
@@ -3027,8 +3094,11 @@ export function VectorScene({
   ambience = "none",
   insets = true,
   typography,
+  world = false,
 }: {
   typography?: Typography;
+  /** 3D sahne (world modu): oda, figürler ve eşya three.js ile, kamera hareket eder (world.ts). */
+  world?: boolean;
   visual: Visual;
   assets: Assets;
   palette: string[];
@@ -3069,7 +3139,7 @@ export function VectorScene({
   const light = [...palette].sort((a, b) => lightness(b) - lightness(a))[0] ?? "#ffffff";
   // Yağmur ve kar odanın içine yağmaz (Ambience weatherIn).
   const weather = weatherIn(ambience, model.bg);
-  return <ShotStage {...model} {...shot} typography={typography} craft={styleCraftOf(visual.stylePack)} {...{ visual, lineStyle, grain, texture, paper, light, c0, c1, accent, width, height }} ambience={weather} />;
+  return <ShotStage {...model} {...shot} world={world} typography={typography} craft={styleCraftOf(visual.stylePack)} {...{ visual, lineStyle, grain, texture, paper, light, c0, c1, accent, width, height }} ambience={weather} />;
 }
 
 /** Çekimin kareden bağımsız kurgusu: temizlenmiş varlıklar, yerleşim ve son kamera (render ve denetim aynı sonucu görür). */
@@ -3892,6 +3962,136 @@ export function shotFrame(
 }
 
 /** Çekimin bir karesinin çizimi (shotModel + shotFrame'in sonucu). */
+/** 2D kameranın k anındaki kırpması (sahnenin ekranda görünen dikdörtgeni): 3D kamerada lens kaydırması olur. */
+export function cropAt(cam: VectorShot["camera"], k: number, centre: boolean): Crop {
+  const { tx, ty, scale, panX } = cameraAt(cam, k, centre);
+  return { x: -tx / scale - (panX / 100) * W, y: -ty / scale, scale };
+}
+
+/** Çekimin 3D kurgusu (kareden bağımsız): kamera, katmanların rolü ve uzaklığı, kamera hareketi. */
+export interface WorldSetup {
+  cam: StageCam;
+  layers: Map<number, WorldLayer>;
+  move: WorldMove;
+}
+
+/**
+ * 3D kurgu: odanın zemin çizgisinden kamera, katmanların uzaklığı, hareketin ekseni (yakın çekimin öznesi, yoksa anlatılan
+ * nesne, yoksa kameranın odağına en yakın kişi; kimse yoksa kare ortası) ve iki uçta yüzleri ve oda boyasını tutan hareket.
+ */
+export function worldSetup(model: Pick<ShotModel, "spec" | "safe" | "placed" | "cam" | "centre" | "subject">, shotId: string): WorldSetup {
+  const { spec, safe, placed, cam: cam2, centre, subject } = model;
+  const cam = stageCam(floorYOf(spec, safe));
+  const layers = worldLayers(model, cam);
+  const people = placed.filter((pl) => safe[spec.layers[pl.index]!.asset]!.kind === "character");
+  const focus: [number, number] = [cam2.focusX ?? W / 2, cam2.focusY ?? H / 2];
+  const gap = (pl: PlacedLayer) => Math.hypot(pl.x - focus[0], pl.y - pl.height / 2 - focus[1]);
+  const near = [...people].sort((a, b) => gap(a) - gap(b))[0];
+  const hub = placed.find((pl) => pl.index === (subject ?? spec.key)) ?? near;
+  const pivot = hub ? unproject(cam, hub.x, hub.y - hub.height / 2, layers.get(hub.index)!.d) : unproject(cam, W / 2, H / 2, cam.d0 * 1.5);
+  const faces = people.map((pl) => faceKeep(cam, pl, layers.get(pl.index)!.d));
+  const move = moveFor(cam, shotId, pivot, [cropAt(cam2, 0, centre), cropAt(cam2, 1, centre)], faces);
+  return { cam, layers, move };
+}
+
+/** Karenin 3D hali: kırpma, kamera, öğeler, figürlerin pozları ve kafaya bağlı yazıların kayması. */
+export interface WorldFrame {
+  crop: Crop;
+  view: ReturnType<typeof worldView>;
+  items: WorldItem[];
+  figures: Map<number, FigureState>;
+  /** Kişi etiketi en yakın kafayla birlikte kayar (bilgi kartı yerinde kalır). */
+  text: (t: PlacedText) => PlacedText;
+  /** Konuşma balonu konuşanın kafasıyla birlikte kayar. */
+  bubble: (b: BubbleView) => BubbleView;
+}
+
+/** Kafaya bağlı yazının en çok bu kadar uzaktaki kafaya bağlandığı sayılır (ekran px). */
+export const WORLD_TAG = { reach: 360 } as const;
+
+/** Levhanın piksel boyu: kameranın en büyük yaklaşmasında ekrandaki boyunun 1,25 katı, en çok 2048. */
+export function rasterPx(w: number, h: number, zoom: number): [number, number] {
+  const q = Math.min(1.25 * zoom, 2048 / Math.max(w, h, 1));
+  return [Math.max(1, Math.ceil(w * q)), Math.max(1, Math.ceil(h * q))];
+}
+
+/**
+ * Karenin 3D hali (worldSetup'tan): katmanların o anki kutuları dünyaya taşınır, kukla ve levhaların çizimi o anki
+ * işaretlemeden (layerMarkup: iskelet pozu, konuşan ağız, elle çizim, ekran içeriği) rasterlanır.
+ */
+export function worldFrame(
+  setup: WorldSetup,
+  o: Pick<ShotModel, "spec" | "safe" | "placed" | "cam" | "centre"> & { drawnAt: Map<number, PlacedLayer>; motions: Map<number, Motion>; k: number; p: number; shotId: string; paper?: string | undefined },
+): WorldFrame {
+  const { spec, safe, placed, drawnAt, motions, k, p, shotId, paper } = o;
+  const crop = cropAt(o.cam, k, o.centre);
+  const view = worldView(setup.cam, setup.move, k);
+  const zoom = Math.max(o.cam.zoomFrom, o.cam.zoomTo);
+  const boxes = new Map<number, WorldBox>();
+  for (const pl of placed) {
+    const d = drawnAt.get(pl.index)!;
+    const m = motions.get(pl.index)!;
+    const layer = spec.layers[pl.index]!;
+    boxes.set(pl.index, { x: d.x + m.tr.x, y: d.y + m.tr.y, width: d.width * m.tr.scale, height: d.height * m.tr.scale, rotate: layer.rotate + m.tr.rotate, opacity: layer.opacity * m.tr.opacity, flip: m.flip });
+  }
+  const markup = (i: number) => {
+    const layer = spec.layers[i]!;
+    const d = drawnAt.get(i)!;
+    const mk = layerMarkup({ layer, asset: safe[layer.asset]!, motion: motions.get(i)!, prefix: `${shotId}-${i}-`, paper, draw: drawOf(layer.anims, p), zoom, person: screenPersonOf(safe, layer.screen?.person), w: d.width, h: d.height });
+    return { layer, d, mk };
+  };
+  const raster = (i: number): Raster | undefined => {
+    const { layer, d, mk } = markup(i);
+    const draw = drawOf(layer.anims, p);
+    const css = mk.css.rig + mk.css.speak + (mk.plan ? drawCss(mk.plan, draw!) : "");
+    const flip = motions.get(i)!.flip;
+    // Ekran içeriği: aynalanan levhada yazı düz okunsun diye önceden aynalanır; elle çizilirken çizim bitince açılır.
+    const box = mk.face?.box;
+    const face = mk.face && box && (draw === undefined || draw >= 1) ? `<g transform="translate(${flip ? box.x + box.w : box.x} ${box.y})${flip ? " scale(-1 1)" : ""}">${mk.face.svg}</g>` : "";
+    const px = rasterPx(d.width, d.height, zoom);
+    return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${px[0]}" height="${px[1]}" viewBox="0 0 ${d.width} ${d.height}">${css ? `<style>${css}</style>` : ""}${mk.svg}${face}</svg>`, px };
+  };
+  const screen = (i: number): [number, number, number, number] | undefined => {
+    const { d, mk } = markup(i);
+    if (!mk.rect) return undefined;
+    const b = screenBox(safe[spec.layers[i]!.asset]!.svg, mk.rect, d.width, d.height);
+    return [b.x / d.width, b.y / d.height, (b.x + b.w) / d.width, (b.y + b.h) / d.height];
+  };
+  const items = worldItems({ spec, safe, placed }, setup.cam, setup.layers, boxes, { colour: (i) => mainColour(safe[spec.layers[i]!.asset]!), raster, screen });
+  const figures = new Map<number, FigureState>();
+  for (const item of items) {
+    if (item.kind !== "figure") continue;
+    const m = motions.get(item.index)!;
+    figures.set(item.index, { spec: safe[spec.layers[item.index]!.asset]!.meta.figure!, pose: m.pose ?? {}, turn: m.turn, profile: m.profile });
+  }
+  // Kafalar: 2D'deki ekran yeri ve hareketli kameradaki kayması (ekran px).
+  const heads = placed
+    .filter((pl) => safe[spec.layers[pl.index]!.asset]!.kind === "character")
+    .map((pl) => {
+      const b = boxes.get(pl.index)!;
+      const at: [number, number] = [b.x, b.y - b.height * (1 - HEAD_TOP)];
+      const [dx, dy] = shiftOf(setup.cam, view, at[0], at[1], setup.layers.get(pl.index)!.d);
+      return { screen: toScreen(crop, at[0], at[1]), dx: dx * crop.scale, dy: dy * crop.scale };
+    });
+  const far = (h: (typeof heads)[number], x: number, y: number) => Math.hypot(h.screen[0] - x, h.screen[1] - y);
+  const nearest = (x: number, y: number) => {
+    const best = [...heads].sort((a, b) => far(a, x, y) - far(b, x, y))[0];
+    return best && far(best, x, y) <= WORLD_TAG.reach ? best : undefined;
+  };
+  const text = (t: PlacedText): PlacedText => {
+    const h = t.card ? undefined : nearest(t.x, t.y);
+    return h ? { ...t, x: t.x + h.dx, y: t.y + h.dy } : t;
+  };
+  const bubble = (b: BubbleView): BubbleView => {
+    const [x, y] = b.tail?.tip ?? [b.box.x + b.box.w / 2, b.box.y + b.box.h];
+    const h = nearest(x, y);
+    if (!h) return b;
+    const mv = ([px, py]: readonly [number, number]): [number, number] => [px + h.dx, py + h.dy];
+    return { ...b, box: { ...b.box, x: b.box.x + h.dx, y: b.box.y + h.dy }, ...(b.tail ? { tail: { base: [mv(b.tail.base[0]), mv(b.tail.base[1])], tip: mv(b.tail.tip) } } : {}) };
+  };
+  return { crop, view, items, figures, text, bubble };
+}
+
 function ShotStage({
   visual,
   spec,
@@ -3929,8 +4129,10 @@ function ShotStage({
   macro,
   craft,
   typography,
+  world,
 }: ShotModel &
   ShotFrame & {
+    world?: boolean;
     visual: Visual;
     craft?: StyleCraft;
     typography?: Typography;
@@ -3963,6 +4165,12 @@ function ShotStage({
     ) : (
       el
     );
+  // 3D sahne: WebGL açılamazsa çekim 2D çizilir (kimse kaybolmaz).
+  const [failed, setFailed] = useState(false);
+  const fail = useCallback(() => setFailed(true), []);
+  const live3d = Boolean(world) && !failed && !bg?.meta.exact;
+  const setup = useMemo(() => (live3d ? worldSetup({ spec, safe, placed, cam, centre, subject }, visual.shotId) : undefined), [live3d, spec, safe, placed, cam, centre, subject, visual.shotId]);
+  const w3 = setup ? worldFrame(setup, { spec, safe, placed, cam, centre, drawnAt, motions, k, p, shotId: visual.shotId, paper }) : undefined;
   // Suluboyada odanın saydam boyası kâğıdın üstünde (koyu palet degradesi zemini çamur rengine çeviriyordu).
   const stage = (
     <AbsoluteFill style={{ overflow: "hidden", background: flat ? c0 : (paper ?? `linear-gradient(160deg, ${c0}, ${c1})`) }}>
@@ -3975,92 +4183,106 @@ function ShotStage({
           </filter>
         </svg>
       )}
-      <AbsoluteFill
-        style={{
-          // Yakın çekim: odak noktasına doğru yaklaşır ve onu ortalar. Kameranın nefesi ekran düzleminde, en sonda
-          // (haritada yok: veri sabit durur).
-          transform: `${craft || bg?.meta.exact ? "" : `${cameraDrift(visual.shotId, t)} `}${cameraTransform(cam, k, centre)}`,
-          transformOrigin: "0 0",
-          // Makro ek çekimde netlik nesneye çekilir: sahne bulanıklaşır ve kararır. Filtre ölçeklenen kamera div'inde
-          // kameranın ölçeğiyle büyür (5 Kas: 10 px, 2,5 kat yakın çekimde ekranda 25 px'ti, kişiler "bulanık hayalet"):
-          // MACRO.blur ekran px'idir.
-          ...(macroView && macroView.q > 0 ? { filter: `blur(${local(MACRO.blur * macroView.q).toFixed(2)}px) brightness(${(1 - MACRO.dim * macroView.q).toFixed(3)})` } : {}),
-        }}
-      >
-        {bg?.meta.globe && (
-          // Küre three.js ile 3D çizilir; SVG'nin tabanı (küre, ülkeler) gizlenir, rotalar ve işaretler küre durunca belirir.
-          <>
-            <Globe3D globe={bg.meta.globe} p={p} seed={visual.shotId} />
-            <style>{`#${visual.shotId}-bg-globe-base{display:none}`}</style>
-          </>
-        )}
-        {bg && (
-          <AbsoluteFill
-            // Arka plan geri çekilir: soluk, düşük kontrastlı ve hafif koyu; dolu duvar detayı karakterle yarışmasın.
-            // Harita bilgi taşır: renkleri olduğu gibi kalır.
-            // Alan derinliğinde duvar da bulanıklaşır; kenarı saydamla karışıp açılmasın diye bulanıklık kadar büyütülür.
-            style={{
-              filter: flat || bg.meta.exact ? undefined : `saturate(0.78) contrast(0.86) brightness(0.94)${bgBlur ? ` blur(${bgBlur.toFixed(2)}px)` : ""}`,
-              opacity: bg.meta.globe ? clamp01((p - GLOBE_SETTLE) / 0.06) : undefined,
-              ...(bgBlur ? { transform: `scale(${(1 + (2 * bgBlur) / H).toFixed(4)})` } : {}),
-            }}
-            dangerouslySetInnerHTML={{ __html: prefixSvgIds(fitSvg(bg.svg, "slice"), `${visual.shotId}-bg-`) }}
-          />
-        )}
-        {bg?.meta.exact && (
-          // Harita 1920×1080 üretilir: etiket koordinatları tuvalle birebir, kamerayla birlikte yakınlaşır.
+      {w3 && setup ? (
+        <>
+          <WorldRoom cam={setup.cam} view={w3.view} crop={w3.crop} svg={bg?.svg} tint={c0} onFail={fail} />
+          {/* Odayla kişiler arasında 2D kalanlar: arkadaki atmosfer, 3D illüstrasyon, figüranlar (2D kamerayla). */}
+          <AbsoluteFill style={{ transform: cameraTransform(cam, k, centre), transformOrigin: "0 0" }}>
+            {BEHIND.has(ambience) && <Ambience kind={ambience} seed={visual.shotId} size={[W, H]} />}
+            {DEPTH.has(ambience) && <Ambience kind={ambience} seed={visual.shotId} size={[W, H]} part="far" />}
+            <SceneIllustrations spec={spec} p={p} durationSec={dur} />
+            {crowd && <Crowd crowd={spec.crowd!} figures={crowd.figures} p={p} t={t} prefix={`${visual.shotId}-cr-`} lineStyle={lineStyle} floorY={crowd.floorY} />}
+          </AbsoluteFill>
+          <WorldStage cam={setup.cam} view={w3.view} crop={w3.crop} items={w3.items} figures={w3.figures} side={lightOf(bg)} onFail={fail} />
+        </>
+      ) : (
+        <AbsoluteFill
+          style={{
+            // Yakın çekim: odak noktasına doğru yaklaşır ve onu ortalar. Kameranın nefesi ekran düzleminde, en sonda
+            // (haritada yok: veri sabit durur).
+            transform: `${craft || bg?.meta.exact ? "" : `${cameraDrift(visual.shotId, t)} `}${cameraTransform(cam, k, centre)}`,
+            transformOrigin: "0 0",
+            // Makro ek çekimde netlik nesneye çekilir: sahne bulanıklaşır ve kararır. Filtre ölçeklenen kamera div'inde
+            // kameranın ölçeğiyle büyür (5 Kas: 10 px, 2,5 kat yakın çekimde ekranda 25 px'ti, kişiler "bulanık hayalet"):
+            // MACRO.blur ekran px'idir.
+            ...(macroView && macroView.q > 0 ? { filter: `blur(${local(MACRO.blur * macroView.q).toFixed(2)}px) brightness(${(1 - MACRO.dim * macroView.q).toFixed(3)})` } : {}),
+          }}
+        >
+          {bg?.meta.globe && (
+            // Küre three.js ile 3D çizilir; SVG'nin tabanı (küre, ülkeler) gizlenir, rotalar ve işaretler küre durunca belirir.
+            <>
+              <Globe3D globe={bg.meta.globe} p={p} seed={visual.shotId} />
+              <style>{`#${visual.shotId}-bg-globe-base{display:none}`}</style>
+            </>
+          )}
+          {bg && (
+            <AbsoluteFill
+              // Arka plan geri çekilir: soluk, düşük kontrastlı ve hafif koyu; dolu duvar detayı karakterle yarışmasın.
+              // Harita bilgi taşır: renkleri olduğu gibi kalır.
+              // Alan derinliğinde duvar da bulanıklaşır; kenarı saydamla karışıp açılmasın diye bulanıklık kadar büyütülür.
+              style={{
+                filter: flat || bg.meta.exact ? undefined : `saturate(0.78) contrast(0.86) brightness(0.94)${bgBlur ? ` blur(${bgBlur.toFixed(2)}px)` : ""}`,
+                opacity: bg.meta.globe ? clamp01((p - GLOBE_SETTLE) / 0.06) : undefined,
+                ...(bgBlur ? { transform: `scale(${(1 + (2 * bgBlur) / H).toFixed(4)})` } : {}),
+              }}
+              dangerouslySetInnerHTML={{ __html: prefixSvgIds(fitSvg(bg.svg, "slice"), `${visual.shotId}-bg-`) }}
+            />
+          )}
+          {bg?.meta.exact && (
+            // Harita 1920×1080 üretilir: etiket koordinatları tuvalle birebir, kamerayla birlikte yakınlaşır.
+            <div style={{ position: "absolute", left: 0, top: 0, width: W, height: H }}>
+              <MapOverlay meta={bg.meta} p={bg.meta.globe ? overlayProgress(p) : p} prefix={`${visual.shotId}-bg-`} />
+            </div>
+          )}
+          {BEHIND.has(ambience) && <Ambience kind={ambience} seed={visual.shotId} size={[W, H]} />}
+          {DEPTH.has(ambience) && <Ambience kind={ambience} seed={visual.shotId} size={[W, H]} part="far" />}
+          <SceneIllustrations spec={spec} p={p} durationSec={dur} />
           <div style={{ position: "absolute", left: 0, top: 0, width: W, height: H }}>
-            <MapOverlay meta={bg.meta} p={bg.meta.globe ? overlayProgress(p) : p} prefix={`${visual.shotId}-bg-`} />
-          </div>
-        )}
-        {BEHIND.has(ambience) && <Ambience kind={ambience} seed={visual.shotId} size={[W, H]} />}
-        {DEPTH.has(ambience) && <Ambience kind={ambience} seed={visual.shotId} size={[W, H]} part="far" />}
-        <SceneIllustrations spec={spec} p={p} durationSec={dur} />
-        <div style={{ position: "absolute", left: 0, top: 0, width: W, height: H }}>
-          {placed.flatMap((pl, n) => {
-            const layer = spec.layers[pl.index]!;
-            const asset = safe[layer.asset]!;
-            // Figüranlar ilk önlerindeki katmandan hemen önce (yoksa en sonda) çizilir.
-            const extras =
-              crowd && pl.z >= crowd.z && (n === 0 || placed[n - 1]!.z < crowd.z)
-                ? [crowdOf(<Crowd key="crowd" crowd={spec.crowd!} figures={crowd.figures} p={p} t={t} prefix={`${visual.shotId}-cr-`} lineStyle={lineStyle} floorY={crowd.floorY} />)]
-                : [];
-            const props = (i: number) => {
-              const l = spec.layers[i]!;
-              const a = safe[l.asset]!;
-              return {
-                layer: l,
-                asset: a,
-                placed: drawnAt.get(i)!,
-                motion: motions.get(i)!,
-                sketch: lineStyle === "sketch",
-                draw: drawOf(l.anims, p),
-                zoom: Math.max(cam.zoomFrom, cam.zoomTo),
-                person: screenPersonOf(safe, l.screen?.person),
-                blur: local(dof?.layers.get(i) ?? 0),
-                // Kişiler hareket bulanıklığı almaz: bacakları kendi adımıyla oynar, bütün gövdenin izi yüzü siliyordu.
-                streak: a.kind === "character" ? undefined : motionBlur(motions.get(i)!.shift, placed.find((o) => o.index === i)!.height, lensScale(cam, k)),
-                paper,
-                craft,
-                progress: printProgress(l.anims, p),
+            {placed.flatMap((pl, n) => {
+              const layer = spec.layers[pl.index]!;
+              const asset = safe[layer.asset]!;
+              // Figüranlar ilk önlerindeki katmandan hemen önce (yoksa en sonda) çizilir.
+              const extras =
+                crowd && pl.z >= crowd.z && (n === 0 || placed[n - 1]!.z < crowd.z)
+                  ? [crowdOf(<Crowd key="crowd" crowd={spec.crowd!} figures={crowd.figures} p={p} t={t} prefix={`${visual.shotId}-cr-`} lineStyle={lineStyle} floorY={crowd.floorY} />)]
+                  : [];
+              const props = (i: number) => {
+                const l = spec.layers[i]!;
+                const a = safe[l.asset]!;
+                return {
+                  layer: l,
+                  asset: a,
+                  placed: drawnAt.get(i)!,
+                  motion: motions.get(i)!,
+                  sketch: lineStyle === "sketch",
+                  draw: drawOf(l.anims, p),
+                  zoom: Math.max(cam.zoomFrom, cam.zoomTo),
+                  person: screenPersonOf(safe, l.screen?.person),
+                  blur: local(dof?.layers.get(i) ?? 0),
+                  // Kişiler hareket bulanıklığı almaz: bacakları kendi adımıyla oynar, bütün gövdenin izi yüzü siliyordu.
+                  streak: a.kind === "character" ? undefined : motionBlur(motions.get(i)!.shift, placed.find((o) => o.index === i)!.height, lensScale(cam, k)),
+                  paper,
+                  craft,
+                  progress: printProgress(l.anims, p),
+                };
               };
-            };
-            // Klavyedeki eller (keysOver): yazarken ön kollar cihazdan hemen sonra çizilir.
-            const typing = (i: number) => !motions.get(i)!.side && spec.layers[i]!.anims.some((a) => a.type === "typing" && gestureWeight(p, a, dur) > 0);
-            const over = [...(keys ?? [])].filter(([i, kb]) => kb.device === pl.index && typing(i));
-            return [
-              ...extras,
-              <Layer key={pl.index} {...props(pl.index)} prefix={`${visual.shotId}-${pl.index}-`} {...(keys?.has(pl.index) && typing(pl.index) ? { hands: "behind" as const } : {})} />,
-              ...over.map(([i, kb]) => <Layer key={`${i}-k`} {...props(i)} prefix={`${visual.shotId}-${i}-k-`} hands={{ top: kb.top }} />),
-            ];
-          })}
-          {crowd &&
-            placed.every((pl) => pl.z < crowd.z) &&
-            crowdOf(<Crowd crowd={spec.crowd!} figures={crowd.figures} p={p} t={t} prefix={`${visual.shotId}-cr-`} lineStyle={lineStyle} floorY={crowd.floorY} />)}
-        </div>
-        {/* Işık odanın bir yanından düşer (light.ts: pencerenin yanı, yoksa odaya bağlı); haritada yok. */}
-        {bg && !bg.meta.exact && !flat && <AbsoluteFill data-light style={keyLight(lightOf(bg))} />}
-      </AbsoluteFill>
+              // Klavyedeki eller (keysOver): yazarken ön kollar cihazdan hemen sonra çizilir.
+              const typing = (i: number) => !motions.get(i)!.side && spec.layers[i]!.anims.some((a) => a.type === "typing" && gestureWeight(p, a, dur) > 0);
+              const over = [...(keys ?? [])].filter(([i, kb]) => kb.device === pl.index && typing(i));
+              return [
+                ...extras,
+                <Layer key={pl.index} {...props(pl.index)} prefix={`${visual.shotId}-${pl.index}-`} {...(keys?.has(pl.index) && typing(pl.index) ? { hands: "behind" as const } : {})} />,
+                ...over.map(([i, kb]) => <Layer key={`${i}-k`} {...props(i)} prefix={`${visual.shotId}-${i}-k-`} hands={{ top: kb.top }} />),
+              ];
+            })}
+            {crowd &&
+              placed.every((pl) => pl.z < crowd.z) &&
+              crowdOf(<Crowd crowd={spec.crowd!} figures={crowd.figures} p={p} t={t} prefix={`${visual.shotId}-cr-`} lineStyle={lineStyle} floorY={crowd.floorY} />)}
+          </div>
+          {/* Işık odanın bir yanından düşer (light.ts: pencerenin yanı, yoksa odaya bağlı); haritada yok. */}
+          {bg && !bg.meta.exact && !flat && <AbsoluteFill data-light style={keyLight(lightOf(bg))} />}
+        </AbsoluteFill>
+      )}
       {!flat && <AbsoluteFill style={MOOD_GRADE[spec.mood]} />}
       {grain && (
         // Durağan doku katmanı resim olarak: tarayıcı bir kez rasterlar (satır içi SVG filtresi her karede yeniden
@@ -4074,15 +4296,16 @@ function ShotStage({
       {!flat && <AbsoluteFill style={{ background: "radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.32) 100%)" }} />}
       {!BEHIND.has(ambience) && <Ambience kind={ambience} seed={visual.shotId} size={[W, H]} {...(DEPTH.has(ambience) ? { part: "near" as const } : {})} />}
       <SceneEffects spec={spec} p={p} durationSec={dur} seed={visual.shotId} layout={fxLayout} />
-      {inset && <Callout {...inset} p={p} prefix={`${visual.shotId}-co-`} accent={readable(accent) ?? "#ffd84d"} paper={paper} />}
-      {macroView && macroView.q > 0 && <Macro {...macroView} prefix={`${visual.shotId}-mc-`} paper={paper} light={light} />}
+      {/* 3D sahnede büyüteç ve makro yok (dilimin sınırı: hareketli kamerada 2D'deki yerleri tutmaz). */}
+      {inset && !w3 && <Callout {...inset} p={p} prefix={`${visual.shotId}-co-`} accent={readable(accent) ?? "#ffd84d"} paper={paper} />}
+      {macroView && macroView.q > 0 && !w3 && <Macro {...macroView} prefix={`${visual.shotId}-mc-`} paper={paper} light={light} />}
       {/* Konuşma balonları kameranın dışında (yazı karede hep aynı boyda); konuşanın yüzünün yanında. */}
       {bubbles.length > 0 && (
-        <svg data-bubbles width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }} dangerouslySetInnerHTML={{ __html: bubbles.map(bubbleSvg).join("") }} />
+        <svg data-bubbles width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }} dangerouslySetInnerHTML={{ __html: (w3 ? bubbles.map(w3.bubble) : bubbles).map(bubbleSvg).join("") }} />
       )}
       {/* Yazılar kamera hareketinin dışında: zoom onları altyazı bölgesine itmesin. */}
       <div style={{ position: "absolute", left: 0, top: 0, width: W, height: H }}>
-        {texts.map((placed, i) => (
+        {(w3 ? texts.map(w3.text) : texts).map((placed, i) => (
           <Text key={i} placed={placed} p={p} t={t} seed={`${visual.shotId}-t${i}`} accent={accent} dur={dur} craft={craft} paperColor={c0} inkColor={c1} typography={typography} />
         ))}
       </div>

@@ -107,6 +107,9 @@ describe("buildTimeline", () => {
     expect(tl.texture).toBe("none");
     expect(buildTimeline({ ...state, style: { pack: "chalkboard" } as never }, (k) => k).texture).toBe("chalk");
     expect(buildTimeline({ ...state, style: { pack: "kaldirilmis" } as never }, (k) => k).texture).toBe("none");
+    // 3D sahne: timeline bayrağı yalnız açıkken.
+    expect(buildTimeline(state, (k) => k).world).toBeUndefined();
+    expect(buildTimeline({ ...state, input: { ...state.input, world: true } }, (k) => k).world).toBe(true);
   });
 });
 

@@ -152,6 +152,18 @@ a low table. A laptop or keyboard on that desk slides in front of the typist, an
 drawn over it instead of disappearing behind it. Someone writing on a whiteboard, blackboard or flip chart stands at its edge rather than in front
 of the writing, and the pen moves along a line inside the board while the head turns to it.
 
+## 3D scenes
+
+A vector episode can be drawn as a 3D scene (the *3D scene* switch, `--world`). The plan, the staging rules, the
+gestures and the lips stay the same: the flat stage is already a camera seen from the audience, so every person and
+object is moved to the distance its size and floor line imply and lands where it was in the flat frame. People become
+3D figures, ordinary desks and tables in use, chairs someone sits on, laptops and keyboards are built in 3D (a laptop
+someone types at faces them, so the hands rest on its keys), the room's drawing is projected onto a floor and a back
+wall, and every other object (counters, cabinets, machines, period furniture) stands in the scene as its own drawing. The camera moves in every shot (a slow orbit around the subject, a push-in, a slide or a
+crane), only as far as faces stay in frame and the room's drawing still fills it; name tags and speech bubbles follow
+the heads. Robots, mascots and animals keep their drawings and still move, talk and gesture. The magnifier inset and
+the macro close-up are not used in 3D.
+
 ## Joint limits and pre-render checks
 
 No pose goes beyond what a human body can do: joint limits come from clinical range-of-motion tables (the

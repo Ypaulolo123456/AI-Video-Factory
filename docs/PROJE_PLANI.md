@@ -677,6 +677,33 @@ anlatımsız (müzik + efekt, TTS seçilebilir); brif + logo/ekran + marka renkl
   Hap altta 0,2 em kenar boşluğu ekler: satırı o kadar büyür, alttaki satır hapın altından başlar. Düzeltilmiş kopya 10
   karede 10; haplı regresyon kopyaları 10'da kaldı, düşen kareler önceden geçmiş karelerle bayt bayt aynıydı.
 
+### 16.4 3D sahne hattı (world modu, 28 Kas 2026)
+
+Kullanıcı: "sahneleri daha 3D yapmak üzere karakterleri 3D yaparak kameranın da sürekli hareket edebileceği ve uzun
+video üretme hattına ihtiyacımız var; serbest karakter, serbest konu; three.js ile üretilecek, tüm üretim gibi düşün."
+Kararlar: karakterler kendi koddan figürümüz (hazır glTF değil), oda koddan ve sıradan mobilya koddan, belirli gerçek
+nesneler referanslı SVG çizimlerimiz sahnede levha, ilk teslim uçtan uca dikey dilim.
+
+- **Denemeler (28 Kas, `.temp_files/spike3d`):** mevcut figür perspektif kamerada 60°'ye kadar dağılmıyor (oturan
+  yazar, gösteren kol, düşünen el yerinde); kollar yalnız gövde düzleminde hareket eder, derinliğe uzanamaz. Quaternius
+  CC0 paketlerinin ücretsiz katmanında yazma, gösterme, oturma, konuşma jesti ve yüz ifadesi yok (tam paket 7–14 $, yüz
+  yine yok); glTF yolu jestleri ve yüzü yeniden yazmak demekti. Gerçek iki çekim (masada dizüstüyle yazan, masayı gösteren)
+  2D yerleşimden 3D'ye taşındı: çizili oda zemine ve duvara izdüşürülünce 30° yörüngede dayanıyor; düz levha masa ve
+  dizüstü yazanın ellerini yanlış derinlikte bırakıyor (eller levhanın önüne taşıyor), bu yüzden masa, oturak, dizüstü ve
+  klavye kod geometrisi. Aynı kare soğuk ve sıralı render'da bayt bayt aynı (WebGL 1080p, angle).
+- **Mimari:** yeni bir bölüm türü değil, vektör bölümünün bir anahtarı (`input.world`, `Timeline.world`): senaryo,
+  kadro, çizim, kalite kapısı, yönetmen (`VectorShot`), yerleşim fiziği, jestler, dudak, denetim, ses, müzik, inceleme,
+  paket ve Short aynen çalışır. 2D sahne zaten bir iğne deliği kameradır (derinlik 0'da 1 m = 400 px, derinlik 1 yarı
+  ölçek, ayak çizgisi `floorY`'den): kamera yüksekliği ve ufuk her odanın `floorY`'sinden çıkar, her katman rolüne göre
+  bir uzaklığa (yerde ölçeğinden, yüzeyde tabanının üstünde, elde tutanın önünde, duvar/havada arka duvarda) taşınır ve
+  taban kamerada 2D kareyle aynı görünür. Render tek three.js sahnesi: oda (çizili arka plan taban kameradan zemine ve
+  duvarlara izdüşürülür), 3D figürler (2D kukla pozları aynen), kod mobilyası, levha nesneler. Kamera her çekimde hareket
+  eder (yörünge, yaklaşma, yan kayma, vinç; tohumlu), genliği yüzler kadrajda ve oda boyasının dışı görünmeyecek kadar;
+  2D kameranın zoom ve odağı lens kaydırmasıyla üstüne biner.
+- **Dilimin sınırları:** kod mobilyası yalnız kullanılan sıradan masa ve oturulan sandalye (sayım: yüzeyli 241 eşyanın çoğu kutu, dolap, raf, tahta, makine, set eşyasıydı; çizimleriyle levha kalır); yönetmen değişmedi (kamera hareketini kod seçer), oda çizili arka planın izdüşümü (kod odası
+  duvar, pencere, kapı tarifiyle sonraki adım), karakterler sahnenin ön düzleminde yürür, figürü olmayan karakter (robot,
+  maskot) ve elle çizilen nesne her karede yeniden rasterlanan levhadır, büyüteç ve makro kapalı, denetim 2D modelde.
+
 ## 17. Pazar Haritası (Ekim 2026)
 
 Pazar her ay değişiyor. Son 6 ayda Sora kapandı, Kling 4.0, Seedance 2.5, Wan 3.0 ve Gemini Omni çıktı. Bu yüzden mimari **"model değil, yetenek"** üzerine kurulu. Aşağıdaki liste bugünkü durum. Model Scout ajanı (§16) bu listeyi canlı tutar.

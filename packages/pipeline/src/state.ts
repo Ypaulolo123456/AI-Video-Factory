@@ -90,6 +90,11 @@ export interface EpisodeInput {
    */
   sideViews?: boolean;
   /**
+   * 3D sahne (world modu, 28 Kas): vektör bölümü three.js ile çizilir; karakterler 3D figür, kamera her çekimde hareket
+   * eder (video world.ts). Açıkken her insan karakterin figür tarifi hazırlanır (paketin figürü yoksa mat yüzey).
+   */
+  world?: boolean;
+  /**
    * Vektör modunda çok kullanılan odalara ters açı çizilir (oda başına bir tasarımcı + kapı çağrısı, en çok 3,
    * kütüphanede saklanır); aynı odada art arda gelen çekimler iki açı arasında gider. Verilmezse açık.
    */

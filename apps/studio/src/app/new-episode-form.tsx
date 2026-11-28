@@ -152,7 +152,7 @@ export function NewEpisodeForm({
           realism: form.get("realism") === "on",
           sideViews: form.get("sideViews") === "on",
           captions: form.get("captions") === "on",
-          ...(mode === "vector" ? { sfx: form.get("sfx") === "on", reverseViews: form.get("reverseViews") === "on", setDressing: form.get("setDressing") === "on" } : {}),
+          ...(mode === "vector" ? { sfx: form.get("sfx") === "on", reverseViews: form.get("reverseViews") === "on", setDressing: form.get("setDressing") === "on", world: form.get("world") === "on" } : {}),
           music: form.get("music") === "on",
           short: form.get("short") === "on",
           lineStyle: form.get("lineStyle") || undefined,
@@ -325,6 +325,7 @@ export function NewEpisodeForm({
             {mode === "vector" && <Toggle name="sfx" defaultChecked label={t("form.sfx")} hint={t("form.sfx.hint")} />}
             {mode === "vector" && <Toggle name="reverseViews" defaultChecked label={t("form.reverseViews")} hint={t("form.reverseViews.hint")} />}
             {mode === "vector" && <Toggle name="setDressing" defaultChecked label={t("form.setDressing")} hint={t("form.setDressing.hint")} />}
+            {mode === "vector" && <Toggle name="world" label={t("form.world")} hint={t("form.world.hint")} />}
             <Toggle name="music" defaultChecked label={t("form.music")} hint={t("form.music.hint")} />
             <Toggle name="short" defaultChecked label={t("form.short")} hint={t("form.short.hint")} />
           </div>

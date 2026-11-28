@@ -547,6 +547,7 @@ describe("/api/episodes", () => {
         sfx: false,
         reverseViews: false,
         setDressing: false,
+        world: true,
         music: false,
         short: false,
         lineStyle: "ink",
@@ -555,9 +556,13 @@ describe("/api/episodes", () => {
       }),
     );
     const s = await load(((await res.json()) as { id: string }).id);
-    expect(s.input).toMatchObject({ lang: "en-US", targetSec: 90, budgetUsd: 7, tier: "premium", motionMode: "vector", voiceId: "v1", qa: false, realism: false, captions: false, sfx: false, reverseViews: false, setDressing: false, music: false, short: false, lineStyle: "ink", stylePack: STYLE_PACK_IDS[0], width: 1080, height: 1920 });
+    expect(s.input).toMatchObject({ lang: "en-US", targetSec: 90, budgetUsd: 7, tier: "premium", motionMode: "vector", voiceId: "v1", qa: false, realism: false, captions: false, sfx: false, reverseViews: false, setDressing: false, world: true, music: false, short: false, lineStyle: "ink", stylePack: STYLE_PACK_IDS[0], width: 1080, height: 1920 });
     expect(s.input.styleHint).toHaveLength(300);
     expect(s.input.series).toBe("Osmanlı Tarihi");
+
+    // 3D sahne yalnız vektör modunda.
+    const still = await episodes.POST(post({ topic: "Resim", motionMode: "still", world: true }));
+    expect((await load(((await still.json()) as { id: string }).id)).input.world).toBeUndefined();
 
     const custom = await episodes.POST(post({ topic: "Özel", stylePack: STYLE_CUSTOM, lineStyle: "bilinmez", voiceId: "" }));
     const c = await load(((await custom.json()) as { id: string }).id);

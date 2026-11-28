@@ -1,7 +1,8 @@
 # External 3D, WebGL and shader references
 
 Coding sessions on this repository may use the external skills and MCP servers below when they work on the
-three.js/PixiJS code (`Scene3D`, `Figure3D`, `Globe3D`, `PixiParticles`, the motion-film `field`/`object` scenes).
+three.js/PixiJS code (`Scene3D`, `Figure3D`, `Globe3D`, `WorldRoom`/`WorldStage`, `PixiParticles`, the motion-film
+`field`/`object` scenes).
 None of them is installed by the repository, none is required, and none runs inside the pipeline. When one is
 missing, say so and continue; the project's own code and `docs/SCENE_MOTION.md` are always enough to work.
 

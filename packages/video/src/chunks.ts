@@ -108,6 +108,8 @@ export async function chunkKeys(timeline: Timeline, ranges: ChunkRange[], public
           pages: shown,
           ...(overlays.length ? { overlays } : {}),
           ...(motion ? { motion } : {}),
+          // 3D sahne: anahtara yalnız açıkken girer (eski önbellekler geçerli kalır).
+          ...(timeline.world ? { world: true } : {}),
         }),
       ).slice(0, 32),
     );
