@@ -2,6 +2,10 @@
 
 Releases are cut with `pnpm release`. The Studio shows an update banner when a newer GitHub release exists.
 
+## v0.7.3 (2026-11-28)
+
+- The room in a 3D scene continues beyond the edges of its drawing, in the drawing's own wall and floor colours, so the camera can orbit, slide and crane in wide shots too instead of only pushing in. Over the existing episodes every shot now moves, and all but 46 of 2452 get their chosen move at full size.
+
 ## v0.7.2 (2026-11-28)
 
 - The camera in a 3D scene keeps moving in nearly every shot: when its chosen move would show the edge of the room's drawing (most wide shots), it slowly pushes in from the planned frame instead of standing still. Over the existing episodes the camera now stands still in 3 of 2452 shots instead of 739.
