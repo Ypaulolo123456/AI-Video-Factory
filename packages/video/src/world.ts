@@ -187,6 +187,21 @@ interface Roles {
 /** Bu katman bir 3D figür olarak çizilebilir mi (karakter ve figür tarifi var). */
 const figureOf = (asset: VectorAsset) => asset.kind === "character" && asset.meta.figure !== undefined;
 
+const builtCache = new WeakMap<object, boolean>();
+/**
+ * Kod mobilyası (masa, oturak, dizüstü, klavye) yalnız 3D figürlü bölümde (3D görünümlü paket): çizimli pakette eşya da
+ * kişiler gibi kendi çizimiyle levha kalır (28 Kas, kullanıcı: "sahnedeki her şey 2D iken önde karakterleri alakasız bir
+ * stille 3D yaptık"; düz renkli kod sandalyesi ve masası da gravür çizimin içinde aynı uyumsuzluktu). Bölüm boyunca
+ * tek karar: varlıkların hepsine bakılır, art arda çekimler farklı kurulmaz.
+ */
+export function builtWorld(safe: Record<string, VectorAsset>): boolean {
+  const known = builtCache.get(safe);
+  if (known !== undefined) return known;
+  const built = Object.values(safe).some(figureOf);
+  builtCache.set(safe, built);
+  return built;
+}
+
 /** 2D kutu (alt orta, boy, genişlik) üst üste biniyor mu. */
 const overlaps = (a: PlacedLayer, b: PlacedLayer) => Math.abs(a.x - b.x) < (a.width + b.width) / 2 && a.y - a.height < b.y && b.y - b.height < a.y;
 
@@ -195,9 +210,10 @@ export function roleOf({ spec, safe, placed }: Roles, pl: PlacedLayer): WorldRol
   const layer = spec.layers[pl.index]!;
   const asset = safe[layer.asset]!;
   if (asset.kind === "character") return figureOf(asset) ? "figure" : "puppet";
+  if (!pl.grounded && pl.heldBy === undefined && pl.on === undefined) return "wall";
+  if (!builtWorld(safe)) return "card";
   if (pl.on !== undefined && LAPTOP_NAME.test(layer.asset)) return "laptop";
   if (pl.on !== undefined && KEYS_NAME.test(layer.asset)) return "keyboard";
-  if (!pl.grounded && pl.heldBy === undefined && pl.on === undefined) return "wall";
   // Yerde duran, üstü olan sıradan eşya: üstünde biri oturan oturak, üstünde bir şey duran ya da başında yazan biri olan
   // masa. Klavyeli makine (daktilo, teleks), uzaktaki dev nesne ve öteki her şey çizimiyle levha kalır.
   if (pl.grounded && pl.on === undefined && !pl.distant && asset.meta.surface !== undefined && !KEYBOARD_NAME.test(layer.asset)) {

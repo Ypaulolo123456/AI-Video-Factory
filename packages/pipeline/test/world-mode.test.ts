@@ -2,11 +2,10 @@ import { describe, expect, it } from "vitest";
 import { figureFinishOf, NOT_HUMAN } from "../src/world-mode.ts";
 
 describe("3D sahne (world) modu: figür tarifi", () => {
-  it("paketin figürü, yoksa 3D sahnede mat; ikisi de yoksa figür yok", () => {
-    expect(figureFinishOf({ style: { pack: "clay" } as never, input: {} as never })).toBe("clay");
-    expect(figureFinishOf({ style: { pack: "clay" } as never, input: { world: true } as never })).toBe("clay");
-    expect(figureFinishOf({ style: { pack: "flat-explainer" } as never, input: { world: true } as never })).toBe("matte");
-    expect(figureFinishOf({ style: undefined, input: {} as never })).toBeUndefined();
+  it("yalnız 3D görünümlü paketin figürü; çizimli pakette 3D sahnede de figür yok", () => {
+    expect(figureFinishOf({ style: { pack: "clay" } as never })).toBe("clay");
+    expect(figureFinishOf({ style: { pack: "flat-explainer" } as never })).toBeUndefined();
+    expect(figureFinishOf({ style: undefined })).toBeUndefined();
   });
 
   it("insan olmayan karakterler (robot, maskot, hayvan) figür almaz", () => {

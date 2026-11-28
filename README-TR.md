@@ -13,7 +13,7 @@ Bir konudan seslendirilmiş, animasyonlu YouTube videosu üretin. Claude ajanlar
 ## Neler yapabilirsiniz?
 
 - **Dört görsel mod:** iskeletli vektör animasyon, hareketli sabit görseller, görsel ve AI klip karışımı veya tamamen üretilmiş klipler.
-- **3D sahneler (deneysel):** vektör bölüm three.js ile 3D çizilebilir: karakterler 3D figür olur, masa, oturak ve dizüstü 3D kurulur, oda ve nesneler bölümün kendi çizimlerinden gelir, kamera her çekimde hareket eder.
+- **3D sahneler (deneysel):** vektör bölüm three.js ile 3D çizilebilir: oda zemine ve duvara izdüşer, kişiler ve nesneler bölümün kendi çizimleriyle derinliklerinde durur, kamera her çekimde aralarında hareket eder. 3D görünümlü pakette kişiler 3D figür olur, masa, oturak ve dizüstü 3D kurulur.
 - **64 stil paketi:** tutarlı palet, çizim kuralları ve dokular; yeniden kullanılabilen karakterler, sunucular ve seri ayarları.
 - **Birden fazla dilde seslendirilmiş video:** eşzamanlı altyazı, dudak hareketi, müzik ve ses efektleri. Stüdyo Türkçe ve İngilizce kullanılabilir.
 - **Yayın paketi:** video, `.srt` altyazı, başlık, açıklama, bölümler, etiketler, kapak görseli ve yatay bölümlerden dikey Short.

@@ -269,9 +269,13 @@ describe("konsept akışı (sahte Claude)", () => {
     expect(state.activity!.some((a) => a.msg.includes("3D figür önizlemesi: 1 figür"))).toBe(true);
   });
 
-  it("3D sahnede düz pakette de insan karakter mat figür alır; robot çizimiyle kalır; 2D bölüm kütüphanedeki tarifi gömmez", async () => {
+  it("3D sahnede çizimli pakette karakterler çizimiyle kalır; 3D paketinde insan figür alır, robot çizimiyle kalır", async () => {
     previews.mode = "ok";
-    const { store, calls, pipeline, id } = await setup(() => 9, "flat-explainer", undefined, true);
+    const flat = await setup(() => 9, "flat-explainer", undefined, true);
+    const drawn = await flat.pipeline.run(flat.id, { until: "concept" });
+    expect(VectorAssetMeta.parse(await getJson(flat.store, `${drawn.concept!.selected.c1!.key}.json`)).figure).toBeUndefined();
+    expect(flat.calls.figure).toEqual([]);
+    const { store, calls, pipeline, id } = await setup(() => 9, "soft-3d", undefined, true);
     const state = await pipeline.run(id, { until: "concept" });
     const rider = VectorAssetMeta.parse(await getJson(store, `${state.concept!.selected.c1!.key}.json`));
     expect(rider.figure).toMatchObject({ finish: "matte" });
@@ -279,8 +283,8 @@ describe("konsept akışı (sahte Claude)", () => {
     expect(calls.figure).toEqual([1]);
     const assetsOf = (s: EpisodeState) => (pipeline as unknown as { vectorAssets(s: EpisodeState, stage: string): Promise<Record<string, { meta: { figure?: unknown } }>> }).vectorAssets.call(pipeline, s, "timeline");
     expect((await assetsOf(state)).c1!.meta.figure).toBeDefined();
-    // Aynı karakter 2D bölümde: tarif gömülmez (karakter SVG kuklası olarak çizilir).
-    expect((await assetsOf({ ...state, input: { ...state.input, world: false } })).c1!.meta.figure).toBeUndefined();
+    // Aynı karakter çizimli paketteki bölümde: kütüphanedeki tarif gömülmez (karakter SVG kuklası olarak çizilir).
+    expect((await assetsOf({ ...state, style: { ...state.style!, pack: "flat-explainer" } })).c1!.meta.figure).toBeUndefined();
   });
 
   it("figür tarifi kurulamazsa SVG çizimle sürer, bölüm durmaz", async () => {

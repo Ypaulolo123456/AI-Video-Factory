@@ -11,6 +11,7 @@ import {
   shotMove,
   project,
   roleOf,
+  builtWorld,
   roomEdges,
   seamOf,
   roomHolds,
@@ -99,6 +100,29 @@ describe("katmanların rolü ve uzaklığı (worldLayers)", () => {
     expect([0, 1, 2, 3, 4, 5, 6, 7, 8].map(role)).toEqual(["table", "laptop", "keyboard", "figure", "puppet", "wall", "card", "card", "card"]);
     // Yüzeydeki sıradan nesne levha.
     expect(role(9)).toBe("card");
+  });
+
+  it("figürsüz (çizimli paketteki) bölümde kişiler kukla, eşyanın hepsi çizimiyle levha; duvardaki yine duvar", () => {
+    const drawn = Object.fromEntries(Object.entries(assets).map(([k, a]) => [k, a.kind === "character" ? { ...a, meta: {} } : a]));
+    expect(builtWorld(drawn)).toBe(false);
+    expect(builtWorld(drawn)).toBe(false);
+    expect(builtWorld(assets)).toBe(true);
+    const spec = shot([
+      { asset: "desk", x: 960, depth: 0.2 },
+      { asset: "laptop", x: 960, on: 0 },
+      { asset: "keyboard", x: 1100, on: 0 },
+      { asset: "ann", x: 960, depth: 0.5, anims: [{ type: "typing", start: 0, end: 1 }] },
+      { asset: "chair", x: 400, depth: 0.3 },
+      { asset: "bob", x: 400, on: 4 },
+      { asset: "clock", x: 1500, y: 300 },
+    ]);
+    const m = { spec, safe: drawn, placed: resolveLayout(spec, drawn) };
+    const roles = m.placed.sort((a, b) => a.index - b.index).map((pl) => roleOf(m, pl));
+    expect(roles).toEqual(["card", "card", "card", "puppet", "card", "puppet", "wall"]);
+    // Levhalar 2D çizim sırasıyla ayrılır: dizüstü masanın, yazan masanın arkasında.
+    const l = worldLayers(m, cam);
+    expect(l.get(1)!.d).toBeLessThan(l.get(0)!.d + 1e-9);
+    expect(l.get(3)!.d).toBeGreaterThan(l.get(0)!.d);
   });
 
   it("kod mobilyası yalnız sıradan masa (üstünde bir şey ya da başında yazan) ve üstünde oturulan sıradan oturak", () => {

@@ -125,7 +125,7 @@ describe("3D sahne kurgusu (worldSetup, worldFrame)", () => {
     const { v, model } = modelOf(SHOT);
     const setup = { ...worldSetup(model, "s1-sh1"), move: { kind: "truck" as const, amount: 0.4, pivot: [0, 1, -5] as const } };
     const frame = shotFrame(model, { shotId: v.shotId, frame: 299, fps: 30, durationInFrames: 300, width: 1920, height: 1080, insets: false, overlay: false });
-    const w = worldFrame(setup, { ...model, drawnAt: frame.drawnAt, motions: frame.motions, k: 1, p: 1, shotId: v.shotId });
+    const w = worldFrame(setup, { ...model, drawnAt: frame.drawnAt, motions: frame.motions, k: 1, p: 1, dur: 10, shotId: v.shotId });
     const label = frame.texts.find((t) => !t.card)!;
     const moved = w.text(label);
     expect(moved.x).not.toBeCloseTo(label.x, 3);
@@ -148,7 +148,7 @@ describe("3D sahne kurgusu (worldSetup, worldFrame)", () => {
     const setup = worldSetup(model, "s1-sh1");
     const at = (frameNo: number) => {
       const f = shotFrame(model, { shotId: v.shotId, frame: frameNo, fps: 30, durationInFrames: 300, width: 1920, height: 1080, insets: false, overlay: false });
-      return worldFrame(setup, { ...model, drawnAt: f.drawnAt, motions: f.motions, k: frameNo / 299, p: frameNo / 300, shotId: v.shotId, paper: "#fffaf0" });
+      return worldFrame(setup, { ...model, drawnAt: f.drawnAt, motions: f.motions, k: frameNo / 299, p: frameNo / 300, dur: 10, shotId: v.shotId, paper: "#fffaf0" });
     };
     const w = at(100);
     const card = (i: number) => w.items.find((it) => it.index === i) as { raster: { svg: string; px: [number, number] } };
@@ -165,11 +165,45 @@ describe("3D sahne kurgusu (worldSetup, worldFrame)", () => {
     expect(at(0).items.find((it) => it.index === 5)).toBeDefined();
   });
 
+  it("çizimli bölümde masa ve dizüstü levha; yazan kuklanın ön kolları dizüstünün önündeki ikinci levhada", () => {
+    const drawn = { ...ASSETS, ann: { ...ASSETS.ann, meta: { ...ASSETS.ann.meta, figure: undefined } } };
+    const v = visual(SHOT);
+    const model = shotModel(visualVector(v, drawn, 30)!, drawn, "outline", 1920, 1080, false, 10);
+    expect(model.keys?.get(2)?.device).toBe(1);
+    const setup = worldSetup(model, "s1-sh1");
+    const at = (frameNo: number) => {
+      const f = shotFrame(model, { shotId: v.shotId, frame: frameNo, fps: 30, durationInFrames: 300, width: 1920, height: 1080, insets: false, overlay: false });
+      return worldFrame(setup, { ...model, drawnAt: f.drawnAt, motions: f.motions, k: frameNo / 299, p: frameNo / 300, dur: 10, shotId: v.shotId });
+    };
+    const w = at(150);
+    expect(w.items.filter((it) => it.index >= 0 && it.index <= 2).map((it) => it.kind)).toEqual(["card", "card", "card"]);
+    const typist = w.items.find((it) => it.index === 2) as unknown as { raster: { svg: string }; pos: number[]; w: number };
+    const hands = w.items.find((it) => it.index === -3) as unknown as { kind: string; raster: { svg: string }; pos: number[]; w: number };
+    // Kişinin levhasında ön kollar gizli; ikinci levhada yalnız onlar (geri kalanı gizli, masanın üstüne kadar kırpılmış).
+    expect(typist.raster.svg).toContain("s1-sh1-2-forearm-l");
+    expect(typist.raster.svg).toContain("{visibility:hidden}");
+    expect(hands.kind).toBe("card");
+    expect(hands.raster.svg).toContain("{visibility:visible}");
+    expect(hands.raster.svg).toContain('clip-path="url(#s1-sh1-2-kc)"');
+    // Dizüstünün hemen önünde; taban kamerada kişinin levhasıyla aynı yere düşer (daha yakın, o oranda küçük).
+    const laptop = setup.layers.get(1)!;
+    expect(-hands.pos[2]!).toBeCloseTo(laptop.d - 0.03, 6);
+    expect(hands.w / typist.w).toBeCloseTo(-hands.pos[2]! / -typist.pos[2]!, 6);
+    // Yazmadığı anda ikinci levha yok, ön kollar kendi levhasında.
+    const idle = { ...SHOT, layers: SHOT.layers.map((l, i) => (i === 2 ? { ...l, anims: [{ type: "typing", start: 0.6, end: 1 }] } : l)) };
+    const iv = visual(idle);
+    const im = shotModel(visualVector(iv, drawn, 30)!, drawn, "outline", 1920, 1080, false, 10);
+    const f0 = shotFrame(im, { shotId: iv.shotId, frame: 0, fps: 30, durationInFrames: 300, width: 1920, height: 1080, insets: false, overlay: false });
+    const w0 = worldFrame(worldSetup(im, "s1-sh1"), { ...im, drawnAt: f0.drawnAt, motions: f0.motions, k: 0, p: 0, dur: 10, shotId: iv.shotId });
+    expect(w0.items.some((it) => it.index < 0)).toBe(false);
+    expect((w0.items.find((it) => it.index === 2) as { raster: { svg: string } }).raster.svg).not.toContain("{visibility:hidden}");
+  });
+
   it("dizüstü kimse yazmıyorsa ekranıyla kameraya döner (ekranın çizimdeki yeri dokunun kesri)", () => {
     const { v, model } = modelOf({ ...SHOT, layers: SHOT.layers.map((l, i) => (i === 2 ? { ...l, anims: [] } : l)) });
     const setup = worldSetup(model, "s1-sh1");
     const f = shotFrame(model, { shotId: v.shotId, frame: 150, fps: 30, durationInFrames: 300, width: 1920, height: 1080, insets: false, overlay: false });
-    const w = worldFrame(setup, { ...model, drawnAt: f.drawnAt, motions: f.motions, k: 0.5, p: 0.5, shotId: v.shotId });
+    const w = worldFrame(setup, { ...model, drawnAt: f.drawnAt, motions: f.motions, k: 0.5, p: 0.5, dur: 10, shotId: v.shotId });
     const lap = w.items.find((it) => it.index === 1) as { uv: number[]; raster: { svg: string } };
     expect(lap.uv[0]).toBeCloseTo(0.1, 1);
     expect(lap.raster.svg).toContain("<svg");
@@ -213,7 +247,7 @@ describe("3D sahne: kenar durumları", () => {
     const f = shotFrame(model, { shotId: v.shotId, frame: 60, fps: 30, durationInFrames: 300, width: 1920, height: 1080, insets: false, overlay: false });
     const motions = new Map(f.motions);
     motions.set(2, { ...motions.get(2)!, pose: undefined });
-    const w = worldFrame(setup, { ...model, drawnAt: f.drawnAt, motions, k: 0.2, p: 0.2, shotId: v.shotId });
+    const w = worldFrame(setup, { ...model, drawnAt: f.drawnAt, motions, k: 0.2, p: 0.2, dur: 10, shotId: v.shotId });
     const tv = w.items.find((it) => it.index === 3) as { raster: { svg: string } };
     expect(tv.raster.svg).not.toContain("<g transform=");
     const lap = w.items.find((it) => it.index === 1)!;
@@ -247,9 +281,9 @@ describe("3D sahne: büyüteç", () => {
     const f = shotFrame(model, { shotId: v.shotId, frame: 150, fps: 30, durationInFrames: 300, width: 1920, height: 1080, insets: false, overlay: false });
     const setup = worldSetup(model, "s1-sh1");
     const inset = { asset: model.safe.tv!, target: [1500, 600] as [number, number], at: [300, 300] as [number, number] };
-    const still = worldFrame({ ...setup, move: { kind: "none", amount: 0, pivot: [0, 1, -5] } }, { ...model, drawnAt: f.drawnAt, motions: f.motions, k: 0.5, p: 0.5, shotId: v.shotId });
+    const still = worldFrame({ ...setup, move: { kind: "none", amount: 0, pivot: [0, 1, -5] } }, { ...model, drawnAt: f.drawnAt, motions: f.motions, k: 0.5, p: 0.5, dur: 10, shotId: v.shotId });
     expect(still.inset(inset).target[0]).toBeCloseTo(1500, 6);
-    const moving = worldFrame({ ...setup, move: { kind: "truck", amount: 0.4, pivot: [0, 1, -5] } }, { ...model, drawnAt: f.drawnAt, motions: f.motions, k: 1, p: 1, shotId: v.shotId });
+    const moving = worldFrame({ ...setup, move: { kind: "truck", amount: 0.4, pivot: [0, 1, -5] } }, { ...model, drawnAt: f.drawnAt, motions: f.motions, k: 1, p: 1, dur: 10, shotId: v.shotId });
     const out = moving.inset(inset);
     expect(out.at).toEqual([300, 300]);
     expect(out.target[0]).not.toBeCloseTo(1500, 3);

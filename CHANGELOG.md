@@ -4,6 +4,7 @@ Releases are cut with `pnpm release`. The Studio shows an update banner when a n
 
 ## v0.7.5 (2026-11-28)
 
+- 3D scenes keep the episode's own art style: people and objects stand in the 3D room as their own drawings and the moving camera gives the depth, so toy-like 3D figures and plain one-colour chairs and desks no longer stand among engraved or flat drawings. People become 3D figures, and desks, chairs and laptops are built in 3D, only in a 3D-style pack (soft 3D, clay, vinyl toy, low-poly). A person typing at a drawn laptop keeps their hands on its keys.
 - A finished vector episode can be switched to a 3D scene from its overview, next to the sound-effects switch. The script, voice and drawings stay; the timeline, render, Short and final review are redone, and the render waits until you have played the 3D version and approved it (episodes made from the CLI without `--manual` approve themselves as before). The thumbnail stays flat until the publishing package is made again.
 
 ## v0.7.4 (2026-11-28)

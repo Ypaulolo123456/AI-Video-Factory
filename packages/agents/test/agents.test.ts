@@ -244,6 +244,7 @@ describe("görsel denetçiler", () => {
     const w = await capture((d) => sceneCritic(shots, [], d, true, undefined, true));
     expect(w.system).toContain(WORLD_REVIEW);
     expect(WORLD_REVIEW).toContain("intended look");
+    expect(WORLD_REVIEW).toContain("own flat drawings");
   });
 
   it("kontrol listesi: her madde şemada zorunlu, kanıt karardan önce; puanı ve bulguları kod çıkarır", () => {

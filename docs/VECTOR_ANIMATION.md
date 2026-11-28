@@ -156,10 +156,13 @@ of the writing, and the pen moves along a line inside the board while the head t
 
 A vector episode can be drawn as a 3D scene (the *3D scene* switch, `--world`; a rendered episode's overview has the same switch, which redoes only the timeline, render and Short). The plan, the staging rules, the
 gestures and the lips stay the same: the flat stage is already a camera seen from the audience, so every person and
-object is moved to the distance its size and floor line imply and lands where it was in the flat frame. People become
-3D figures, ordinary desks and tables in use, chairs someone sits on, laptops and keyboards are built in 3D (a laptop
-someone types at faces them, so the hands rest on its keys), the room's drawing is projected onto a floor and a back
-wall and continues beyond its edges in the drawing's own wall and floor colours, and every other object (counters, cabinets, machines, period furniture) stands in the scene as its own drawing. The camera moves in every shot, and the move follows the shot: a push-in on the object a close-up is about, a slow
+object is moved to the distance its size and floor line imply and lands where it was in the flat frame. The room's
+drawing is projected onto a floor and a back wall and continues beyond its edges in the drawing's own wall and floor
+colours; people and objects stand in it as their own drawings, so the episode keeps its art style and the camera's
+movement gives the depth (a typist's forearms are drawn again just in front of the laptop, as in the flat scene). Only in a 3D-style pack (soft 3D, clay,
+vinyl toy, low-poly) do people become 3D figures and ordinary desks and tables in use, chairs someone sits on, laptops
+and keyboards get built in 3D (a laptop someone types at then faces them, so the hands rest on its keys). Until 28 Nov
+every pack got matte figures, and toy-like 3D people stood in front of engraved or flat drawings. The camera moves in every shot, and the move follows the shot: a push-in on the object a close-up is about, a slow
 orbit around a face or around two people talking, a slide alongside someone walking, a rising crane over a place
 without people (the director can also choose it), only as far as faces stay in frame and the room's drawing still fills it; name tags and speech bubbles follow
 the heads, and the magnifier inset's pointer follows its object. Robots, mascots and animals keep their drawings and

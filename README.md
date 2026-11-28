@@ -13,7 +13,7 @@ Turn a topic into a narrated, animated YouTube video. Claude agents write the st
 ## What you can make
 
 - **Four visual modes:** rigged vector animation, moving stills, a mix of stills and AI clips, or fully generated clips.
-- **3D scenes (experimental):** a vector episode can be drawn in 3D with three.js: characters become 3D figures, desks, seats and laptops are built in 3D, rooms and objects come from the episode's own drawings, and the camera moves in every shot.
+- **3D scenes (experimental):** a vector episode can be drawn in 3D with three.js: the room is projected onto a floor and a wall, people and objects stand at their depths as the episode's own drawings, and the camera moves through them in every shot. In a 3D-style pack people become 3D figures and desks, seats and laptops are built in 3D.
 - **64 style packs:** consistent palettes, drawing rules and textures, with reusable characters, presenters and series settings.
 - **Narrated videos in multiple languages:** synchronized captions, lip sync, music and sound effects. The Studio supports English and Turkish.
 - **A publishing package:** video, `.srt` subtitles, title, description, chapters, tags, thumbnail and a vertical Short from horizontal episodes.

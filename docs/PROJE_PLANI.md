@@ -694,17 +694,24 @@ nesneler referanslı SVG çizimlerimiz sahnede levha, ilk teslim uçtan uca dike
 - **Mimari:** yeni bir bölüm türü değil, vektör bölümünün bir anahtarı (`input.world`, `Timeline.world`): senaryo,
   kadro, çizim, kalite kapısı, yönetmen (`VectorShot`), yerleşim fiziği, jestler, dudak, denetim, ses, müzik, inceleme,
   paket ve Short aynen çalışır. Var olan bir vektör bölüm genel bakıştaki anahtarla çevrilir (`setWorld`): zaman
-  çizelgesi (figür tarifleri orada ucuz ajanla), render, Short ve son inceleme yeniden açılır, önizleme onayı kalkar; paket açılmaz
+  çizelgesi (3D görünümlü pakette figür tarifleri orada ucuz ajanla), render, Short ve son inceleme yeniden açılır, önizleme onayı kalkar; paket açılmaz
   (paketleyici başlığı yeniden yazardı), kapak paket yeniden açılana kadar 2D kalır. 2D sahne zaten bir iğne deliği kameradır (derinlik 0'da 1 m = 400 px, derinlik 1 yarı
   ölçek, ayak çizgisi `floorY`'den): kamera yüksekliği ve ufuk her odanın `floorY`'sinden çıkar, her katman rolüne göre
   bir uzaklığa (yerde ölçeğinden, yüzeyde tabanının üstünde, elde tutanın önünde, duvar/havada arka duvarda) taşınır ve
   taban kamerada 2D kareyle aynı görünür. Render tek three.js sahnesi: oda (çizili arka plan taban kameradan zemine ve
-  duvarlara izdüşürülür), 3D figürler (2D kukla pozları aynen), kod mobilyası, levha nesneler. Kamera her çekimde hareket
+  duvarlara izdüşürülür), kişiler ve nesneler kendi çizimleriyle derinliklerinde levha (3D görünümlü pakette 3D figürler,
+  2D kukla pozları aynen, ve kod mobilyası). Kamera her çekimde hareket
   eder (yörünge, yaklaşma, yan kayma, vinç; tohumlu), genliği yüzler kadrajda ve oda boyasının dışı görünmeyecek kadar;
   2D kameranın zoom ve odağı lens kaydırmasıyla üstüne biner.
 - **Dilimin sınırları:** kod mobilyası yalnız kullanılan sıradan masa ve oturulan sandalye (sayım: yüzeyli 241 eşyanın çoğu kutu, dolap, raf, tahta, makine, set eşyasıydı; çizimleriyle levha kalır); yönetmen değişmedi (kamera hareketini kod seçer), oda çizili arka planın izdüşümü (kod odası
   duvar, pencere, kapı tarifiyle sonraki adım), karakterler sahnenin ön düzleminde yürür, figürü olmayan karakter (robot,
   maskot) ve elle çizilen nesne her karede yeniden rasterlanan levhadır, büyüteç ve makro kapalı, denetim 2D modelde.
+- **Çizimli figür kararı (28 Kas):** ilk gerçek 3D bölümde (Bulgaristan Türkleri, vintage-engraving) her pakete mat
+  figür veriliyordu; kullanıcı: "sahnedeki her şey 2D iken önde karakterleri alakasız bir stille 3D yaptık, olmadı". Oyuncak
+  gibi 3D kişiler gravür odanın ve çizili eşyanın önünde duruyordu, düz renkli kod sandalyesi ve masası da öyle. Şimdi
+  figür ve kod mobilyası yalnız 3D görünümlü pakette (`figureFinishOf`, `builtWorld`); öteki paketlerde kişi ve eşya
+  kendi çiziminde, derinliğini kamera hareketi verir. Yazanın ön kolları dizüstü levhasının hemen önündeki ikinci
+  levhada çizilir (2D'deki `keysOver` gibi). Aynı bölümün 14 çekimi yeni kodla çizildi, hepsi tek üslupta.
 
 ## 17. Pazar Haritası (Ekim 2026)
 

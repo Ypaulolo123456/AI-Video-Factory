@@ -61,7 +61,7 @@ import { armBeats, BEAT, pulseAt, speechBeats, strokeAt } from "./beats.ts";
 import { CALLOUT, CALLOUT_SPOTS, calloutBlocked, calloutCost, calloutScale, calloutTarget, isFurniture, leaderTip, overlap, type Box } from "./callout.ts";
 import { Figure3D } from "./Figure3D.tsx";
 import { WorldRoom, WorldStage, type FigureState } from "./World3D.tsx";
-import { faceKeep, moveFor, shiftOf, shotMove, stageCam, toScreen, unproject, viewAt as worldView, worldItems, worldLayers, type Crop, type Raster, type StageCam, type WorldBox, type WorldItem, type WorldLayer, type WorldMove } from "./world.ts";
+import { faceKeep, moveFor, shiftOf, shotMove, stageCam, toScreen, unproject, viewAt as worldView, WORLD, worldItems, worldLayers, type Crop, type Raster, type StageCam, type WorldBox, type WorldItem, type WorldLayer, type WorldMove } from "./world.ts";
 import { mainColour } from "./world3d.ts";
 import { clapClosed, GESTURE_RHYTHM, penDown, typingTaps } from "./gesture-timing.ts";
 import { Globe3D } from "./Globe3D.tsx";
@@ -4017,6 +4017,9 @@ export interface WorldFrame {
   inset: (i: NonNullable<ShotFrame["inset"]>) => NonNullable<ShotFrame["inset"]>;
 }
 
+/** Klavyedeki eller (keysOver): "behind" ön kolları gizler, { top } yalnız ön kolları masanın üstüne kadar çizer. */
+type Hands = "behind" | { top: number };
+
 /** Kafaya bağlı yazının en çok bu kadar uzaktaki kafaya bağlandığı sayılır (ekran px). */
 export const WORLD_TAG = { reach: 360 } as const;
 
@@ -4032,9 +4035,9 @@ export function rasterPx(w: number, h: number, zoom: number): [number, number] {
  */
 export function worldFrame(
   setup: WorldSetup,
-  o: Pick<ShotModel, "spec" | "safe" | "placed" | "cam" | "centre"> & { drawnAt: Map<number, PlacedLayer>; motions: Map<number, Motion>; k: number; p: number; shotId: string; paper?: string | undefined },
+  o: Pick<ShotModel, "spec" | "safe" | "placed" | "cam" | "centre" | "keys"> & { drawnAt: Map<number, PlacedLayer>; motions: Map<number, Motion>; k: number; p: number; dur: number; shotId: string; paper?: string | undefined },
 ): WorldFrame {
-  const { spec, safe, placed, drawnAt, motions, k, p, shotId, paper } = o;
+  const { spec, safe, placed, drawnAt, motions, k, p, dur, shotId, paper } = o;
   const crop = cropAt(o.cam, k, o.centre);
   const view = worldView(setup.cam, setup.move, k);
   const zoom = Math.max(o.cam.zoomFrom, o.cam.zoomTo);
@@ -4045,22 +4048,29 @@ export function worldFrame(
     const layer = spec.layers[pl.index]!;
     boxes.set(pl.index, { x: d.x + m.tr.x, y: d.y + m.tr.y, width: d.width * m.tr.scale, height: d.height * m.tr.scale, rotate: layer.rotate + m.tr.rotate, opacity: layer.opacity * m.tr.opacity, flip: m.flip });
   }
-  const markup = (i: number) => {
+  const markup = (i: number, hands?: Hands) => {
     const layer = spec.layers[i]!;
     const d = drawnAt.get(i)!;
-    const mk = layerMarkup({ layer, asset: safe[layer.asset]!, motion: motions.get(i)!, prefix: `${shotId}-${i}-`, paper, draw: drawOf(layer.anims, p), zoom, person: screenPersonOf(safe, layer.screen?.person), w: d.width, h: d.height });
+    const mk = layerMarkup({ layer, asset: safe[layer.asset]!, motion: motions.get(i)!, prefix: `${shotId}-${i}-`, paper, draw: drawOf(layer.anims, p), zoom, person: screenPersonOf(safe, layer.screen?.person), w: d.width, h: d.height, hands });
     return { layer, d, mk };
   };
-  const raster = (i: number): Raster | undefined => {
-    const { layer, d, mk } = markup(i);
+  // Klavyedeki eller (keysOver, 2D'deki gibi): yazan kuklanın ön kolları levhasında gizlenir, cihazın hemen önündeki
+  // ikinci levhada yalnız ön kollar ve eller, masanın üstüne kadar çizilir. Yoksa eller cihaz levhasının arkasında kalırdı.
+  const typing = (i: number) => !motions.get(i)!.side && spec.layers[i]!.anims.some((a) => a.type === "typing" && gestureWeight(p, a, dur) > 0);
+  const keys = [...(o.keys ?? [])].filter(([i]) => typing(i));
+  const raster = (i: number, hands?: Hands): Raster | undefined => {
+    const { layer, d, mk } = markup(i, hands);
     const draw = drawOf(layer.anims, p);
-    const css = mk.css.rig + mk.css.speak + (mk.plan ? drawCss(mk.plan, draw!) : "");
+    const css = mk.css.rig + mk.css.speak + mk.css.hands + (mk.plan ? drawCss(mk.plan, draw!) : "");
     const flip = motions.get(i)!.flip;
     // Ekran içeriği: aynalanan levhada yazı düz okunsun diye önceden aynalanır; elle çizilirken çizim bitince açılır.
     const box = mk.face?.box;
     const face = mk.face && box && (draw === undefined || draw >= 1) ? `<g transform="translate(${flip ? box.x + box.w : box.x} ${box.y})${flip ? " scale(-1 1)" : ""}">${mk.face.svg}</g>` : "";
     const px = rasterPx(d.width, d.height, zoom);
-    return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${px[0]}" height="${px[1]}" viewBox="0 0 ${d.width} ${d.height}">${css ? `<style>${css}</style>` : ""}${mk.svg}${face}</svg>`, px };
+    // Yalnız ön kollar: geri kalanı gizli (parçalar görünür kalır), masanın üstünden aşağısı kırpılır.
+    const tr = motions.get(i)!.tr;
+    const body = hands && hands !== "behind" ? `<defs><clipPath id="${shotId}-${i}-kc"><rect width="${d.width}" height="${Math.max(0, d.height - Math.max(0, (d.y + tr.y - hands.top) / tr.scale)).toFixed(2)}"/></clipPath></defs><g clip-path="url(#${shotId}-${i}-kc)" style="visibility:hidden">${mk.svg}</g>` : mk.svg + face;
+    return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${px[0]}" height="${px[1]}" viewBox="0 0 ${d.width} ${d.height}">${css ? `<style>${css}</style>` : ""}${body}</svg>`, px };
   };
   const screen = (i: number): [number, number, number, number] | undefined => {
     const { d, mk } = markup(i);
@@ -4068,7 +4078,16 @@ export function worldFrame(
     const b = screenBox(safe[spec.layers[i]!.asset]!.svg, mk.rect, d.width, d.height);
     return [b.x / d.width, b.y / d.height, (b.x + b.w) / d.width, (b.y + b.h) / d.height];
   };
-  const items = worldItems({ spec, safe, placed }, setup.cam, setup.layers, boxes, { colour: (i) => mainColour(safe[spec.layers[i]!.asset]!), raster, screen });
+  const behind = new Set(keys.map(([i]) => i));
+  const items = worldItems({ spec, safe, placed }, setup.cam, setup.layers, boxes, { colour: (i) => mainColour(safe[spec.layers[i]!.asset]!), raster: (i) => raster(i, behind.has(i) ? "behind" : undefined), screen });
+  for (const [i, kb] of keys) {
+    // Yazan hep kukla (keysOver 3D figürü almaz). Taban kamerada kişinin levhasıyla aynı yere düşer (aynı kutu, daha yakın
+    // uzaklıkta, o oranda küçük).
+    const b = boxes.get(i)!;
+    const d = setup.layers.get(kb.device)!.d - WORLD.stack;
+    const m = d / setup.cam.f;
+    items.push({ index: -1 - i, kind: "card", pos: unproject(setup.cam, b.x, b.y, d), opacity: b.opacity, w: b.width * m, h: b.height * m, flip: b.flip, rotate: b.rotate, raster: raster(i, { top: kb.top })! });
+  }
   const figures = new Map<number, FigureState>();
   for (const item of items) {
     if (item.kind !== "figure") continue;
@@ -4188,7 +4207,7 @@ function ShotStage({
   const fail = useCallback(() => setFailed(true), []);
   const live3d = Boolean(world) && !failed && !bg?.meta.exact;
   const setup = useMemo(() => (live3d ? worldSetup({ spec, safe, placed, cam, centre, subject }, visual.shotId) : undefined), [live3d, spec, safe, placed, cam, centre, subject, visual.shotId]);
-  const w3 = setup ? worldFrame(setup, { spec, safe, placed, cam, centre, drawnAt, motions, k, p, shotId: visual.shotId, paper }) : undefined;
+  const w3 = setup ? worldFrame(setup, { spec, safe, placed, cam, centre, keys, drawnAt, motions, k, p, dur, shotId: visual.shotId, paper }) : undefined;
   // Suluboyada odanın saydam boyası kâğıdın üstünde (koyu palet degradesi zemini çamur rengine çeviriyordu).
   const stage = (
     <AbsoluteFill style={{ overflow: "hidden", background: flat ? c0 : (paper ?? `linear-gradient(160deg, ${c0}, ${c1})`) }}>

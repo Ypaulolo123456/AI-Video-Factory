@@ -7,7 +7,11 @@ import type { EpisodeState } from "./state.ts";
  */
 export const NOT_HUMAN = /\b(robots?|androids?|cyborgs?|mascots?|creatures?|animals?|dogs?|cats?|horses?|birds?)\b/i;
 
-/** Figür tarifinin yüzeyi: paketin figürü, yoksa 3D sahnede mat; ikisi de yoksa figür yok (2D bölüm). */
-export function figureFinishOf(state: Pick<EpisodeState, "style" | "input">): FigureSpec["finish"] | undefined {
-  return stylePackOf(state.style?.pack)?.figure ?? (state.input.world ? "matte" : undefined);
+/**
+ * Figür tarifinin yüzeyi: yalnız 3D görünümlü paketin figürü (soft-3d, clay, vinyl, low-poly). Çizimli pakette 3D sahne
+ * de karakterleri kendi çizimleriyle kurar (28 Kas, kullanıcı: "sahnedeki her şey 2D iken önde karakterleri alakasız
+ * bir stille 3D yaptık, olmadı"; vintage-engraving bölümünde mat oyuncak figürler gravür çizimlerin önünde duruyordu).
+ */
+export function figureFinishOf(state: Pick<EpisodeState, "style">): FigureSpec["finish"] | undefined {
+  return stylePackOf(state.style?.pack)?.figure;
 }
