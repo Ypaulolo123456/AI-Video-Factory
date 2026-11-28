@@ -2,6 +2,10 @@
 
 Releases are cut with `pnpm release`. The Studio shows an update banner when a newer GitHub release exists.
 
+## Unreleased
+
+- Speech and thought bubbles keep clear of the object a person holds up, a floating object and the shot's key object.
+
 ## v0.7.7 (2026-11-28)
 
 - A person placed on a podium, stage, platform or pedestal now stands on it instead of sitting, so a winner on the victory podium no longer looks smaller than the crowd behind.

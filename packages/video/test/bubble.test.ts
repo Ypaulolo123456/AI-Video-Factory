@@ -55,6 +55,8 @@ describe("konuşma balonunun yeri", () => {
     expect(bubbleSide({ ...FACE, x: 300 }, 200, 80, { faces: [{ x: 380, y: 150, w: 300, h: 300 }], texts: [] }, BOUNDS)).toBe("above-left");
     // Sağında başka birinin işaret eden kolu (üst gövdesi): sol üste geçer.
     expect(bubbleSide({ ...FACE, x: 300 }, 200, 80, { faces: [], texts: [], bodies: [{ x: 340, y: 100, w: 400, h: 300 }] }, BOUNDS)).toBe("above-left");
+    // Sağ üstte kaldırılan nesne (elde, havada ya da anahtar): onu açık bırakan yana iner.
+    expect(bubbleSide({ ...FACE, x: 300 }, 200, 80, { faces: [], texts: [], props: [{ x: 380, y: 120, w: 160, h: 100 }] }, BOUNDS)).toBe("right");
     // Baş üst kenarda: üste konan balon yüze iner, yanına konur.
     expect(bubbleSide({ x: 300, y: 70, w: 100, h: 120 }, 200, 80, { faces: [], texts: [] }, BOUNDS)).toBe("right");
   });

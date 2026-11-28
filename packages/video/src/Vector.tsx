@@ -3751,7 +3751,8 @@ function bubbleSides(model: ShotModel, shotId: string, dur: number, fps: number,
       return boxOf([cameraPoint(model.cam, k, model.centre, [o.x + tr.x - half, top]), cameraPoint(model.cam, k, model.centre, [o.x + tr.x + half, top + o.height * tr.scale * 0.55])]);
     });
     const face = steadyFace(model, motions, k, pl);
-    const side = bubbleSide(face, size.w, size.h, { faces, texts: [...texts, ...taken], bodies }, bounds);
+    const props = keyPropsAt(model, motions, k);
+    const side = bubbleSide(face, size.w, size.h, { faces, texts: [...texts, ...taken], bodies, props }, bounds);
     sides.set(pl.index, side);
     taken.push(bubbleAt(side, face, size.w, size.h, bounds));
   }

@@ -114,7 +114,7 @@ export function bubbleAt(side: BubbleSide, face: Box, w: number, h: number, b: B
  * örten; eşitlikte kenara en az itilen, sonra karenin ortasına bakan (kişi soldaysa balon sağında), sonra başın
  * üstündeki. Paylar örtülen şeyin alanına göre.
  */
-export function bubbleSide(face: Box, w: number, h: number, avoid: { faces: Box[]; texts: Box[]; bodies?: Box[] }, b: Bounds): BubbleSide {
+export function bubbleSide(face: Box, w: number, h: number, avoid: { faces: Box[]; texts: Box[]; bodies?: Box[]; props?: Box[] }, b: Bounds): BubbleSide {
   const share = (box: Box, o: Box) => overlap(box, o) / Math.max(1, o.w * o.h);
   const inward: BubbleSide[] = face.x + face.w / 2 < (b.left + b.right) / 2 ? ["above-right", "right"] : ["above-left", "left"];
   const cost = (side: BubbleSide) => {
@@ -123,6 +123,9 @@ export function bubbleSide(face: Box, w: number, h: number, avoid: { faces: Box[
       8 * share(box, face) +
       avoid.faces.reduce((n, f) => n + 4 * share(box, f), 0) +
       avoid.texts.reduce((n, t) => n + 2 * share(box, t), 0) +
+      // Elde tutulan, havadaki ya da anahtar nesne yazı gibi (28 Kas, Bulgaristan s3-sh3: düşünce balonu kaldırılan kimlik
+      // kartının yarısını örtüyordu; 104 balonun 3'ü böyle nesnelerin %10'undan fazlasını örtüyordu).
+      (avoid.props ?? []).reduce((n, o) => n + 2 * share(box, o), 0) +
       (avoid.bodies ?? []).reduce((n, o) => n + share(box, o), 0);
     return Math.round(covered * 100) / 100 + drift / 2000 + (inward.includes(side) ? 0 : 0.03) + (side.startsWith("above") ? 0 : 0.01);
   };
