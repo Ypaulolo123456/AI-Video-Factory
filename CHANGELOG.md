@@ -2,6 +2,10 @@
 
 Releases are cut with `pnpm release`. The Studio shows an update banner when a newer GitHub release exists.
 
+## v0.7.2 (2026-11-28)
+
+- The camera in a 3D scene keeps moving in nearly every shot: when its chosen move would show the edge of the room's drawing (most wide shots), it slowly pushes in from the planned frame instead of standing still. Over the existing episodes the camera now stands still in 3 of 2452 shots instead of 739.
+
 ## v0.7.1 (2026-11-28)
 
 - 3D scenes keep the magnifier inset: the circle stays in place and its pointer follows the object as the camera moves, so small narrated objects stay readable and the screen of a laptop someone is typing at shows in the inset.
