@@ -285,19 +285,23 @@ describe("kamera hareketi", () => {
     expect(facesHold(cam, { pos: [0, cam.h, -20], yaw: 0 }, crop, [face])).toBe(false);
   });
 
-  it("hareket tohumlu; tutmayan genlik yarıya iner, hiç tutmazsa kamera durur", () => {
+  it("hareket tohumlu; tutmayan hareket yerine ileri yaklaşma, sonra yarı genlik; hiçbiri tutmazsa kamera durur", () => {
     const a = moveFor(cam, "s1-sh1", pivot, [close2, close2], []);
     expect(moveFor(cam, "s1-sh1", pivot, [close2, close2], [])).toEqual(a);
     expect(MOVE.kinds).toContain(a.kind);
     expect(Math.abs(a.amount)).toBe(MOVE[a.kind as Exclude<typeof a.kind, "none">]);
-    // Tam kare (kırpmasız): odanın kenarı hemen görünür, genlik küçülür ya da durur.
-    const kinds = new Set<string>();
+    // Tam kare (kırpmasız): ortadan geçen hareket odanın kenarını gösterir; kamera durmaz, 2D kareden ileri yaklaşır.
     for (let i = 0; i < 40; i++) {
       const m = moveFor(cam, `s${i}-sh${i}`, pivot, [crop, crop], []);
-      kinds.add(m.kind);
-      if (m.kind !== "none") expect(Math.abs(m.amount)).toBeLessThan(MOVE[m.kind] + 1e-9);
+      expect(m.kind).not.toBe("none");
+      if (m.from) expect(m).toMatchObject({ kind: "push", amount: MOVE.push });
+      expect(Math.abs(m.amount)).toBeLessThan(MOVE[m.kind as Exclude<typeof m.kind, "none">] + 1e-9);
     }
-    expect(kinds.has("none")).toBe(true);
+    // İleri yaklaşma çekimin başında 2D karedir, sonunda özneye yaklaşmıştır.
+    const fwd = { kind: "push" as const, amount: MOVE.push, pivot, from: true as const };
+    close([...viewAt(cam, fwd, 0).pos], [0, cam.h, 0]);
+    expect(viewAt(cam, fwd, 1).pos[2]).toBeCloseTo(pivot[2] * MOVE.push, 9);
+    expect(roomHolds(cam, viewAt(cam, fwd, 1), crop)).toBe(true);
     // Yüzü kenarda tutulamayan çekimde durur.
     // Kırpmanın iki kenarına dayanmış yakın yüzler: her hareket birini dışarı iter.
     const edges = [

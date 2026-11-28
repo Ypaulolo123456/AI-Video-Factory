@@ -293,6 +293,11 @@ export interface WorldMove {
   amount: number;
   /** Hareketin ekseni: öznenin noktası (yörünge onun etrafında döner, yaklaşma ona doğru). */
   pivot: Vec3;
+  /**
+   * Hareket çekimin ortasında değil başında 2D kareden başlar (0 → genlik): ileri yaklaşma kareyi yalnız daraltır, oda
+   * boyasının dışı hiç görünmez. Yoksa ortadan geçer (−yarı → +yarı).
+   */
+  from?: true;
 }
 
 /**
@@ -314,7 +319,7 @@ export const MOVE = {
 /** Hareketin k (0–1, yumuşatılmış) anındaki kamerası. */
 export function viewAt(cam: StageCam, move: WorldMove, k: number): View {
   const base = baseView(cam);
-  const q = (k - 0.5) * move.amount;
+  const q = (move.from ? k : k - 0.5) * move.amount;
   const [px, , pz] = move.pivot;
   if (move.kind === "arc") {
     const rx = base.pos[0] - px;
@@ -378,18 +383,21 @@ export function facesHold(cam: StageCam, view: View, crop: Crop, faces: readonly
 }
 
 /**
- * Çekimin kamera hareketi: türü ve yönü çekim kimliğinden tohumlu; genlik iki uçta (k 0 ve 1, her iki kırpmayla) oda
- * boyası ve yüzler tutana kadar yarıya iner, tutmazsa kamera durur (2D'nin kendi zoom'u kalır).
+ * Çekimin kamera hareketi: türü ve yönü çekim kimliğinden tohumlu; iki uçta (k 0 ve 1, her iki kırpmayla) oda boyası
+ * ve yüzler tutmalı. Tam genlik tutmazsa önce 2D kareden başlayan ileri yaklaşma denenir, sonra ikisi yarı genlikle;
+ * hiçbiri tutmazsa kamera durur (2D'nin kendi zoom'u kalır). 28 Kas: 2452 çekimin 739'unda kamera duruyordu, geniş
+ * çekimlerin 463'ünden 391'inde: oda boyası yalnız kareyi kaplar, her ortadan geçen hareket kenarını gösteriyordu.
  */
 export function moveFor(cam: StageCam, shotId: string, pivot: Vec3, crops: readonly [Crop, Crop], faces: readonly Keep[]): WorldMove {
   const seed = seedOf(`${shotId}-world`);
   const kind = MOVE.kinds[Math.floor(seed * MOVE.kinds.length)]!;
   const sign = seedOf(`${shotId}-dir`) < 0.5 ? -1 : 1;
-  let amount = MOVE[kind] * sign;
-  for (let n = 0; n < MOVE.tries; n++, amount /= 2) {
-    const move: WorldMove = { kind, amount, pivot };
-    const ok = ([0, 1] as const).every((k) => roomHolds(cam, viewAt(cam, move, k), crops[k]) && facesHold(cam, viewAt(cam, move, k), crops[k], faces));
-    if (ok) return move;
+  const holds = (move: WorldMove) => ([0, 1] as const).every((k) => roomHolds(cam, viewAt(cam, move, k), crops[k]) && facesHold(cam, viewAt(cam, move, k), crops[k], faces));
+  for (let n = 0, f = 1; n < MOVE.tries; n++, f /= 2) {
+    const chosen: WorldMove = { kind, amount: MOVE[kind] * sign * f, pivot };
+    if (holds(chosen)) return chosen;
+    const forward: WorldMove = { kind: "push", amount: MOVE.push * f, pivot, from: true };
+    if (holds(forward)) return forward;
   }
   return { kind: "none", amount: 0, pivot };
 }
