@@ -13,6 +13,7 @@ import {
   rejectAsset,
   setCaptions,
   setSfx,
+  setWorld,
   setMusic,
   setShort,
   setRealism,
@@ -60,6 +61,7 @@ export type StudioAction =
   | { type: "set-realism"; enabled: boolean }
   | { type: "set-captions"; enabled: boolean }
   | { type: "set-sfx"; enabled: boolean }
+  | { type: "set-world"; enabled: boolean }
   | { type: "set-music"; enabled: boolean }
   | { type: "set-short"; enabled: boolean }
   | { type: "reuse-character"; castId: string; key: string }
@@ -177,6 +179,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         break;
       case "set-sfx":
         await episodes.update(id, (s) => setSfx(s, action.enabled === true));
+        break;
+      case "set-world":
+        await episodes.update(id, (s) => setWorld(s, action.enabled === true));
         break;
       case "set-music":
         await episodes.update(id, (s) => setMusic(s, action.enabled === true));

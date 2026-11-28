@@ -19,6 +19,7 @@ import {
   setCaptions,
   setMusic,
   setSfx,
+  setWorld,
   type EpisodeInput,
   type EpisodeState,
 } from "../src/light.ts";
@@ -190,6 +191,42 @@ describe("önizleme onayı (render öncesi kapı)", () => {
     const e = baseState();
     setCaptions(e, false);
     expect(e.approvals?.preview).toBeUndefined();
+  });
+});
+
+describe("setWorld", () => {
+  const rendered = (): EpisodeState => ({
+    ...baseState(),
+    input: { ...input, motionMode: "vector" },
+    render: { path: "v.mp4", at: "t" },
+    approvals: { script: "t", preview: "t" },
+    done: { ...baseState().done, keyframes: "t", timeline: "t", render: "t", package: "t", short: "t" },
+  });
+
+  it("vektör bölümde zaman çizelgesini, renderı ve Short'u açar, önizleme onayını kaldırır; paket ve kareler kalır", () => {
+    const s = rendered();
+    setWorld(s, true);
+    expect(s.input.world).toBe(true);
+    expect(s.done).toMatchObject({ keyframes: "t", package: "t" });
+    expect(s.done.timeline ?? s.done.render ?? s.done.short).toBeUndefined();
+    expect(s.approvals).toEqual({ script: "t" });
+    // Geri almak alanı siler; onay kaydı hiç yoksa da sorun çıkmaz.
+    const back = rendered();
+    back.input.world = true;
+    delete back.approvals;
+    setWorld(back, false);
+    expect("world" in back.input).toBe(false);
+    expect(back.done.timeline).toBeUndefined();
+  });
+
+  it("aynı değerde ya da vektör olmayan bölümde hiçbir şey değişmez", () => {
+    const same = rendered();
+    setWorld(same, false);
+    expect(same).toEqual(rendered());
+    const flat = { ...rendered(), input: { ...input } };
+    setWorld(flat, true);
+    expect(flat.input.world).toBeUndefined();
+    expect(flat.done.render).toBe("t");
   });
 });
 

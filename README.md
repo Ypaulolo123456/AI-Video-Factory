@@ -95,7 +95,7 @@ A narrated, illustrated video on any subject, 16:9 or 9:16.
     - side views while walking;
     - reverse angles of rooms used often;
     - set dressing, which adds pieces of furniture to empty rooms;
-    - 3D scene (experimental, off by default): the same episode drawn in 3D, with a camera that orbits, pushes in or slides in every shot.
+    - 3D scene (experimental, off by default): the same episode drawn in 3D, with a camera that orbits, pushes in or slides in every shot. A finished vector episode can be switched to 3D from its overview: script, voice and drawings stay, the timeline and render are redone after you approve the preview.
 
 **Steps** (✋ marks where production waits for you)
 1. A style is picked. Agents research the story and write the script.

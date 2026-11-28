@@ -1215,6 +1215,14 @@ describe("POST /api/episodes/[id]/action", () => {
     expect((await load("a5")).input.music).toBe(false);
     await ok("a5", { type: "set-short", enabled: false });
     expect((await load("a5")).input.short).toBe(false);
+    // 3D sahne yalnız vektör bölümde açılır.
+    await ok("a5", { type: "set-world", enabled: true });
+    expect((await load("a5")).input.world).toBeUndefined();
+    await ok("a5", { type: "set-motion", motionMode: "vector" });
+    await ok("a5", { type: "set-world", enabled: true });
+    expect((await load("a5")).input.world).toBe(true);
+    await ok("a5", { type: "set-world", enabled: "evet" });
+    expect((await load("a5")).input.world).toBeUndefined();
   });
 
   it("kalite kapısında insan kararı: kabul ve ret durum dosyasına ve varlık kaydına yazılır", async () => {

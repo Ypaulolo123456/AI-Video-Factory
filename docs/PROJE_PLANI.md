@@ -693,7 +693,9 @@ nesneler referanslı SVG çizimlerimiz sahnede levha, ilk teslim uçtan uca dike
   klavye kod geometrisi. Aynı kare soğuk ve sıralı render'da bayt bayt aynı (WebGL 1080p, angle).
 - **Mimari:** yeni bir bölüm türü değil, vektör bölümünün bir anahtarı (`input.world`, `Timeline.world`): senaryo,
   kadro, çizim, kalite kapısı, yönetmen (`VectorShot`), yerleşim fiziği, jestler, dudak, denetim, ses, müzik, inceleme,
-  paket ve Short aynen çalışır. 2D sahne zaten bir iğne deliği kameradır (derinlik 0'da 1 m = 400 px, derinlik 1 yarı
+  paket ve Short aynen çalışır. Var olan bir vektör bölüm genel bakıştaki anahtarla çevrilir (`setWorld`): zaman
+  çizelgesi (figür tarifleri orada ucuz ajanla), render ve Short yeniden açılır, önizleme onayı kalkar; paket açılmaz
+  (paketleyici başlığı yeniden yazardı), kapak paket yeniden açılana kadar 2D kalır. 2D sahne zaten bir iğne deliği kameradır (derinlik 0'da 1 m = 400 px, derinlik 1 yarı
   ölçek, ayak çizgisi `floorY`'den): kamera yüksekliği ve ufuk her odanın `floorY`'sinden çıkar, her katman rolüne göre
   bir uzaklığa (yerde ölçeğinden, yüzeyde tabanının üstünde, elde tutanın önünde, duvar/havada arka duvarda) taşınır ve
   taban kamerada 2D kareyle aynı görünür. Render tek three.js sahnesi: oda (çizili arka plan taban kameradan zemine ve

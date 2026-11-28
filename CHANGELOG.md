@@ -2,6 +2,10 @@
 
 Releases are cut with `pnpm release`. The Studio shows an update banner when a newer GitHub release exists.
 
+## v0.7.5 (2026-11-28)
+
+- A finished vector episode can be switched to a 3D scene from its overview, next to the sound-effects switch. The script, voice and drawings stay; the timeline, render and Short are redone, and the render waits until you have played the 3D version and approved it (episodes made from the CLI without `--manual` approve themselves as before). The thumbnail stays flat until the publishing package is made again.
+
 ## v0.7.4 (2026-11-28)
 
 - The camera move in a 3D scene follows what the shot shows: it pushes in on the object a close-up is about, orbits slowly around a face or two people talking, slides alongside someone walking and rises over a place without people. In 3D episodes the director can also choose the move for each shot (orbit, push in, pull out, slide, rise, lower).

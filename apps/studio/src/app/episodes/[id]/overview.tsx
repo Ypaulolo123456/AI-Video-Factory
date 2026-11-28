@@ -95,6 +95,17 @@ export function OverviewTab({ data, busy = false, act, onInspectIssue, onScene }
                 {t("video.sfx")}
               </label>
             )}
+            {act && state.input.motionMode === "vector" && (
+              <label className="flex items-center gap-2 text-sm" title={t("video.world.hint")}>
+                <input
+                  type="checkbox"
+                  checked={state.input.world === true}
+                  disabled={busy}
+                  onChange={(e) => act({ type: "set-world", enabled: e.target.checked })}
+                />
+                {t("video.world")}
+              </label>
+            )}
             {act && (
               <label className="flex items-center gap-2 text-sm" title={t("form.music.hint")}>
                 <input

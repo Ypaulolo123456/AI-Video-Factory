@@ -491,6 +491,22 @@ export function setSfx(state: EpisodeState, enabled: boolean): void {
   delete state.done.short;
 }
 
+/**
+ * Vektör bölümü 3D sahneye çevirir ya da geri alır (28 Kas): senaryo, ses, çizimler ve çekim planı aynı kalır; zaman
+ * çizelgesi (figür tarifleri ucuz ajanla orada tamamlanır), render ve Short yeniden açılır. Görüntü baştan değiştiği için
+ * önizleme onayı kalkar: uzun render başlamadan yapımcı 3D'yi oynatıcıda görür. Paket aşaması açılmaz (paketleyici başlığı
+ * yeniden yazardı); kapak görseli paket yeniden açılana kadar 2D kalır.
+ */
+export function setWorld(state: EpisodeState, enabled: boolean): void {
+  if (motionModeOf(state.input) !== "vector" || (state.input.world === true) === enabled) return;
+  if (enabled) state.input.world = true;
+  else delete state.input.world;
+  if (state.approvals) delete state.approvals.preview;
+  delete state.done.timeline;
+  delete state.done.render;
+  delete state.done.short;
+}
+
 /** Dikey Short'u açar/kapatır: yalnız short aşaması yeniden açılır (yerel render, ücretsiz). */
 export function setShort(state: EpisodeState, enabled: boolean): void {
   if ((state.input.short !== false) === enabled) return;

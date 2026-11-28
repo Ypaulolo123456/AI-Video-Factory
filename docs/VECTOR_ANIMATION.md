@@ -154,7 +154,7 @@ of the writing, and the pen moves along a line inside the board while the head t
 
 ## 3D scenes
 
-A vector episode can be drawn as a 3D scene (the *3D scene* switch, `--world`). The plan, the staging rules, the
+A vector episode can be drawn as a 3D scene (the *3D scene* switch, `--world`; a rendered episode's overview has the same switch, which redoes only the timeline, render and Short). The plan, the staging rules, the
 gestures and the lips stay the same: the flat stage is already a camera seen from the audience, so every person and
 object is moved to the distance its size and floor line imply and lands where it was in the flat frame. People become
 3D figures, ordinary desks and tables in use, chairs someone sits on, laptops and keyboards are built in 3D (a laptop

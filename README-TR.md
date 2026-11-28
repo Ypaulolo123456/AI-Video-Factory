@@ -95,7 +95,7 @@ Herhangi bir konuda seslendirilmiş, görselli bir video; 16:9 ya da 9:16.
     - yürürken yandan görünüm;
     - sık kullanılan odaların ters açısı;
     - set dekoru: boş odalara mobilya parçaları ekler;
-    - 3D sahne (deneysel, varsayılan kapalı): aynı bölüm 3D çizilir, kamera her çekimde döner, yaklaşır ya da kayar.
+    - 3D sahne (deneysel, varsayılan kapalı): aynı bölüm 3D çizilir, kamera her çekimde döner, yaklaşır ya da kayar. Bitmiş bir vektör bölüm genel bakıştan 3D'ye çevrilebilir: senaryo, ses ve çizimler kalır, zaman çizelgesi ve render önizlemeyi onayladıktan sonra yeniden yapılır.
 
 **Adımlar** (✋ üretimin sizi beklediği yerler)
 1. Stil seçilir. Ajanlar hikâyeyi araştırıp senaryoyu yazar.

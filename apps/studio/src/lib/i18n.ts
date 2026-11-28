@@ -121,6 +121,9 @@ const tr = {
   "video.package.copied": "Kopyalandı",
   "video.captions": "Altyazı videoda",
   "video.sfx": "Efekt sesleri",
+  "video.world": "3D sahne",
+  "video.world.hint":
+    "Bölümü 3D sahnede yeniden kurar: senaryo, ses ve çizimler aynı kalır; zaman çizelgesi ve render yeniden yapılır. Render'dan önce oynatıcıda bakıp onaylarsın.",
   "video.music": "Müzik",
   "video.rerender": "Yeniden render et",
   "form.captions": "Altyazıyı videoya göm",
@@ -1160,6 +1163,9 @@ const en: Record<MessageKey, string> = {
   "video.package.copied": "Copied",
   "video.captions": "Subtitles in the video",
   "video.sfx": "Sound effects",
+  "video.world": "3D scene",
+  "video.world.hint":
+    "Rebuilds the episode as a 3D scene: script, voice and drawings stay; the timeline and render are redone. You look at it in the player and approve before the render.",
   "video.music": "Music",
   "video.rerender": "Render again",
   "form.captions": "Burn subtitles into the video",

@@ -229,6 +229,22 @@ describe("OverviewTab", () => {
     expect((screen.getByLabelText(tr("video.sfx")) as HTMLInputElement).checked).toBe(false);
   });
 
+  it("3D sahne anahtarı yalnız vektör bölümde; ayarı değiştirir", () => {
+    const act = vi.fn(async (_action: Record<string, unknown>) => true);
+    const animated = makeState({ render: { path: "/x/v.mp4", at: "t" }, done: { render: "t" } });
+    const { rerender } = renderIn(<OverviewTab data={makeData(animated)} act={act} />);
+    expect(screen.queryByLabelText(tr("video.world"))).toBeNull();
+    const flat = makeState({ render: { path: "/x/v.mp4", at: "t" }, done: { render: "t" } }, { motionMode: "vector" });
+    rerender(<OverviewTab data={makeData(flat)} act={act} />);
+    const box = screen.getByLabelText(tr("video.world")) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    fireEvent.click(box);
+    expect(act).toHaveBeenLastCalledWith({ type: "set-world", enabled: true });
+    const world = makeState({ render: { path: "/x/v.mp4", at: "t" }, done: { render: "t" } }, { motionMode: "vector", world: true });
+    rerender(<OverviewTab data={makeData(world)} act={act} />);
+    expect((screen.getByLabelText(tr("video.world")) as HTMLInputElement).checked).toBe(true);
+  });
+
   it("müzik anahtarı her modda; ayarı değiştirir", () => {
     const act = vi.fn(async (_action: Record<string, unknown>) => true);
     const on = makeState({ render: { path: "/x/v.mp4", at: "t" }, done: { render: "t" } });
