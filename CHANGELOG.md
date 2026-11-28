@@ -2,6 +2,12 @@
 
 Releases are cut with `pnpm release`. The Studio shows an update banner when a newer GitHub release exists.
 
+## v0.7.1 (2026-11-28)
+
+- 3D scenes keep the magnifier inset: the circle stays in place and its pointer follows the object as the camera moves, so small narrated objects stay readable and the screen of a laptop someone is typing at shows in the inset.
+- The frame check knows a 3D scene's look (3D figures beside flat drawn objects, the projected room, the moving camera, a laptop facing its typist) and no longer counts it as a defect; a drawn object that floats, cuts through a person or hides a face is still reported.
+- A person sitting behind a low table no longer has their knees on it, and desks in 3D take the people sitting behind them into account.
+
 ## v0.7.0 (2026-11-28)
 
 - 3D scenes (experimental): a vector episode can be drawn in 3D with three.js (the *3D scene* switch in the new-episode form, `--world` in the CLI). The plan, staging, gestures, lip sync, sound and review stay the same; people become 3D figures, desks and tables in use, chairs someone sits on, laptops and keyboards are built in 3D, the room's drawing is projected onto a floor and a back wall, and every other object stands in the scene as its own drawing.
