@@ -56,7 +56,7 @@ import { cameraDrift, depthOfField, lensScale, motionBlur, screenGlow } from "./
 import { keyLight, lightOf } from "./light.ts";
 import { isMaterialEntrance, visualVector } from "./entrance.ts";
 import { Ambience, weatherIn } from "./Ambience.tsx";
-import { Crowd, crowdFigures, crowdZ, type CrowdFigure } from "./crowd.tsx";
+import { Crowd, crowdFigures, crowdZ, type CrowdAt, type CrowdFigure } from "./crowd.tsx";
 import { armBeats, BEAT, pulseAt, speechBeats, strokeAt } from "./beats.ts";
 import { CALLOUT, CALLOUT_SPOTS, calloutBlocked, calloutCost, calloutScale, calloutTarget, isFurniture, leaderTip, overlap, type Box } from "./callout.ts";
 import { Figure3D } from "./Figure3D.tsx";
@@ -4015,6 +4015,11 @@ export interface WorldFrame {
   bubble: (b: BubbleView) => BubbleView;
   /** Büyüteç yerinde kalır, göstergesi nesnenin hareketli kameradaki yerine kayar. */
   inset: (i: NonNullable<ShotFrame["inset"]>) => NonNullable<ShotFrame["inset"]>;
+  /**
+   * Figüran kendi derinliğinde: ayakları ve başı hareketli kameradan yeniden izdüşer (28 Kas: kalabalık 2D kamerayla
+   * kalıyordu, kamera kayınca ya da yaklaşınca oda ve kişiler hareket ederken figüranlar zeminde kayıyordu).
+   */
+  stand: (meters: number, at: CrowdAt) => CrowdAt;
 }
 
 /** Klavyedeki eller (keysOver): "behind" ön kolları gizler, { top } yalnız ön kolları masanın üstüne kadar çizer. */
@@ -4126,7 +4131,15 @@ export function worldFrame(
     const [dx, dy] = shiftOf(setup.cam, view, sx, sy, setup.layers.get(index)!.d);
     return { ...i, target: [i.target[0] + dx * crop.scale, i.target[1] + dy * crop.scale] };
   };
-  return { crop, view, items, figures, text, bubble, inset };
+  const stand = (meters: number, at: CrowdAt): CrowdAt => {
+    // Taban kamerada boyu bu uzaklığa düşer (D = f × boy / px).
+    const d = (setup.cam.f * meters) / at.h;
+    const [fx, fy] = shiftOf(setup.cam, view, at.x, at.y, d);
+    const [, hy] = shiftOf(setup.cam, view, at.x, at.y - at.h, d);
+    const h = at.h + fy - hy;
+    return { x: at.x + fx, y: at.y + fy, h, w: (at.w * h) / at.h };
+  };
+  return { crop, view, items, figures, text, bubble, inset, stand };
 }
 
 function ShotStage({
@@ -4228,7 +4241,7 @@ function ShotStage({
             {BEHIND.has(ambience) && <Ambience kind={ambience} seed={visual.shotId} size={[W, H]} />}
             {DEPTH.has(ambience) && <Ambience kind={ambience} seed={visual.shotId} size={[W, H]} part="far" />}
             <SceneIllustrations spec={spec} p={p} durationSec={dur} />
-            {crowd && <Crowd crowd={spec.crowd!} figures={crowd.figures} p={p} t={t} prefix={`${visual.shotId}-cr-`} lineStyle={lineStyle} floorY={crowd.floorY} />}
+            {crowd && <Crowd crowd={spec.crowd!} figures={crowd.figures} p={p} t={t} prefix={`${visual.shotId}-cr-`} lineStyle={lineStyle} floorY={crowd.floorY} place={w3.stand} />}
           </AbsoluteFill>
           <WorldStage cam={setup.cam} view={w3.view} crop={w3.crop} items={w3.items} figures={w3.figures} side={lightOf(bg)} onFail={fail} />
         </>

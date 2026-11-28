@@ -2,6 +2,10 @@
 
 Releases are cut with `pnpm release`. The Studio shows an update banner when a newer GitHub release exists.
 
+## Unreleased
+
+- Crowds in a 3D scene move with the room as the camera slides or pushes in, instead of sliding over the floor.
+
 ## v0.7.5 (2026-11-28)
 
 - 3D scenes keep the episode's own art style: people and objects stand in the 3D room as their own drawings and the moving camera gives the depth, so toy-like 3D figures and plain one-colour chairs and desks no longer stand among engraved or flat drawings. People become 3D figures, and desks, chairs and laptops are built in 3D, only in a 3D-style pack (soft 3D, clay, vinyl toy, low-poly). A person typing at a drawn laptop keeps their hands on its keys.

@@ -289,6 +289,26 @@ describe("3D sahne: büyüteç", () => {
     expect(out.target[0]).not.toBeCloseTo(1500, 3);
   });
 
+  it("figüran kendi derinliğinde: tabanda yerinde, kayan kamerada odayla birlikte kayar, yaklaşan kamerada büyür", () => {
+    const v = visual(SHOT);
+    const model = shotModel(visualVector(v, ASSETS, 30)!, ASSETS, "outline", 1920, 1080, false, 10);
+    const f = shotFrame(model, { shotId: v.shotId, frame: 150, fps: 30, durationInFrames: 300, width: 1920, height: 1080, insets: false, overlay: false });
+    const setup = worldSetup(model, "s1-sh1");
+    const at = { x: 1500, y: 650, h: 300, w: 130 };
+    const frameOf = (move: Parameters<typeof worldFrame>[0]["move"]) =>
+      worldFrame({ ...setup, move }, { ...model, drawnAt: f.drawnAt, motions: f.motions, k: 1, p: 1, dur: 10, shotId: v.shotId });
+    const still = frameOf({ kind: "none", amount: 0, pivot: [0, 1, -5] }).stand(1.7, at);
+    for (const key of ["x", "y", "h", "w"] as const) expect(still[key]).toBeCloseTo(at[key], 6);
+    // Kamera sağa kayınca figüran sola kayar; boyu aynı kalır.
+    const slid = frameOf({ kind: "truck", amount: 0.4, pivot: [0, 1, -5] }).stand(1.7, at);
+    expect(slid.x).toBeLessThan(at.x - 10);
+    expect(slid.h).toBeCloseTo(at.h, 0);
+    // Yaklaşan kamerada büyür, eni boyuyla aynı oranda.
+    const pushed = frameOf({ kind: "push", amount: 0.12, pivot: [0, 1, -5] }).stand(1.7, at);
+    expect(pushed.h).toBeGreaterThan(at.h);
+    expect(pushed.w / pushed.h).toBeCloseTo(at.w / at.h, 6);
+  });
+
   it("3D sahnede büyüteç çizilir (küçük anlatılan nesne)", () => {
     clock.frame = 200;
     const vec = { layers: [{ asset: "ann", x: 1300, depth: 0.5 }, { asset: "cup", x: 0, heldBy: 0 }, { asset: "panorama", x: 960, y: 1080, height: 1080 }] };

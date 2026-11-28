@@ -87,8 +87,16 @@ const pick = <T,>(list: readonly T[], seed: string) => list[Math.floor(random(se
  */
 export const crowdZ = (crowd: VectorCrowd) => 100 * (1 - (CROWD.rows[crowd.size].at(-1)! - (crowd.action === "advance" ? CROWD.advance : 0)));
 
+/** Figüranın tuvaldeki kutusu: ayakların ortası (x, y), boy ve genişlik (px). */
+export interface CrowdAt {
+  x: number;
+  y: number;
+  h: number;
+  w: number;
+}
+
 /** Figüranın tuvaldeki yeri ve boyu: ileri yürüyen kalabalık çekim boyunca öne gelir; genişlik yapıyla. */
-export function figureAt(f: CrowdFigure, crowd: VectorCrowd, p: number, floorY: number): { x: number; y: number; h: number; w: number } {
+export function figureAt(f: CrowdFigure, crowd: VectorCrowd, p: number, floorY: number): CrowdAt {
   const depth = crowd.action === "advance" ? f.depth - CROWD.advance * p : f.depth;
   const { y, scale } = depthToFloor(depth, floorY);
   const h = f.meters * STAGE.pxPerMeter * scale;
@@ -359,6 +367,7 @@ export function Crowd({
   prefix,
   lineStyle,
   floorY,
+  place,
 }: {
   crowd: VectorCrowd;
   figures: readonly CrowdFigure[];
@@ -367,13 +376,16 @@ export function Crowd({
   prefix: string;
   lineStyle: LineStyle;
   floorY: number;
+  /** 3D sahnede kutu hareketli kameraya göre yeniden yerleşir (kişi kendi derinliğinde, odayla birlikte kayar). */
+  place?: ((meters: number, at: CrowdAt) => CrowdAt) | undefined;
 }) {
   const svgs = useMemo(() => figures.map((f, i) => applyLineStyle(figureSvg(f, crowd, `${prefix}${i}-`), lineStyle)), [figures, crowd, prefix, lineStyle]);
   return (
     <div data-crowd={crowd.action} style={{ position: "absolute", left: 0, top: 0, width: STAGE.width, height: STAGE.height, filter: CROWD.filter }}>
       <style>{crowdCss(figures, crowd, t, prefix)}</style>
       {figures.map((f, i) => {
-        const at = figureAt(f, crowd, p, floorY);
+        const flat = figureAt(f, crowd, p, floorY);
+        const at = place ? place(f.meters, flat) : flat;
         return <div key={i} style={{ position: "absolute", left: at.x - at.w / 2, top: at.y - at.h, width: at.w, height: at.h }} dangerouslySetInnerHTML={{ __html: svgs[i]! }} />;
       })}
     </div>
