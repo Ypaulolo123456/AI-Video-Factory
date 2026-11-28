@@ -69,6 +69,44 @@ export function stageCam(floorY: number): StageCam {
   return { f: WORLD.f, cx: STAGE.width / 2, cy, h: (STAGE.floorNear - cy) / STAGE.pxPerMeter, d0, back: d0 / far + WORLD.back };
 }
 
+/** Duvarla zeminin birleştiği çizgi (sahne px): derinlik 1'in ayak çizgisi, floorY + 20. */
+export const seamOf = (cam: StageCam): number => cam.cy * (1 - STAGE.farScale) + STAGE.floorNear * STAGE.farScale;
+
+/** Odanın çiziminin kenar renkleri: çizimin dışında duvar (sol, sağ, üst) ve zemin (sol, sağ, alt) bunlarla sürer. */
+export interface RoomEdges {
+  wall: { l: string; r: string; t: string };
+  floor: { l: string; r: string; b: string };
+}
+
+/** Kenar bandının kalınlığı (görselin kesri) ve örnekleme adımı (px). */
+export const ROOM_EDGE = { band: 0.03, step: 3 } as const;
+
+/**
+ * Rasterlanmış oda çiziminin kenar bantlarının ortalama renkleri (RGBA görüntü, seam: duvar–zemin çizgisi, görsel px).
+ * Zemin bandı yoksa (çizgi görselin altında) duvarın rengi.
+ */
+export function roomEdges(data: Uint8ClampedArray, w: number, h: number, seam: number): RoomEdges {
+  const bx = Math.max(1, Math.round(w * ROOM_EDGE.band));
+  const by = Math.max(1, Math.round(h * ROOM_EDGE.band));
+  const cut = Math.min(h, Math.max(0, Math.round(seam)));
+  const mean = (x0: number, x1: number, y0: number, y1: number): string | undefined => {
+    const sum = [0, 0, 0];
+    let n = 0;
+    for (let y = y0; y < y1; y += ROOM_EDGE.step)
+      for (let x = x0; x < x1; x += ROOM_EDGE.step) {
+        const i = (y * w + x) * 4;
+        for (let c = 0; c < 3; c++) sum[c]! += data[i + c]!;
+        n++;
+      }
+    return n ? `#${sum.map((v) => Math.round(v / n).toString(16).padStart(2, "0")).join("")}` : undefined;
+  };
+  const wall = { l: mean(0, bx, 0, cut) ?? "#808080", r: mean(w - bx, w, 0, cut) ?? "#808080", t: mean(0, w, 0, Math.min(by, cut)) ?? "#808080" };
+  return {
+    wall,
+    floor: { l: mean(0, bx, cut, h) ?? wall.l, r: mean(w - bx, w, cut, h) ?? wall.r, b: mean(0, w, Math.max(cut, h - by), h) ?? wall.t },
+  };
+}
+
 /** Kameranın yeri ve dikey eksende dönüşü (radyan; three'deki rotation.y). Eğim yok: dikeyler dik kalır (lens kaydırması). */
 export interface View {
   pos: Vec3;
@@ -312,8 +350,11 @@ export const MOVE = {
   kinds: ["arc", "push", "arc", "truck", "crane"] as const,
   /** Genlik yarıya inerek en çok bu kadar denenir; olmazsa kamera durur. */
   tries: 4,
-  /** Oda boyasının dışına bu kadar px taşma hoş görülür. */
-  slack: 2,
+  /**
+   * Kare odanın çiziminin bu kadar dışını görebilir (sahne genişliğinin/yüksekliğinin kesri): orada oda, çizimin kenar
+   * renkleriyle sürer (roomEdges, world3d buildRoom). Yanda ve üstte duvar, altta zemin.
+   */
+  reach: { side: 0.12, top: 0.08, bottom: 0.15 },
 } as const;
 
 /** Hareketin k (0–1, yumuşatılmış) anındaki kamerası. */
@@ -362,7 +403,8 @@ export function roomHolds(cam: StageCam, view: View, crop: Crop): boolean {
   ] as const) {
     const hit = hitRoom(cam, view, sx, sy);
     const at = hit && project(cam, base, hit);
-    if (!at || at[0] < -MOVE.slack || at[0] > STAGE.width + MOVE.slack || at[1] < -MOVE.slack || at[1] > STAGE.height + MOVE.slack) return false;
+    const { side, top, bottom } = MOVE.reach;
+    if (!at || at[0] < -side * STAGE.width || at[0] > (1 + side) * STAGE.width || at[1] < -top * STAGE.height || at[1] > (1 + bottom) * STAGE.height) return false;
   }
   return true;
 }

@@ -9,6 +9,8 @@ import {
   moveFor,
   project,
   roleOf,
+  roomEdges,
+  seamOf,
   roomHolds,
   shiftOf,
   stageCam,
@@ -297,6 +299,11 @@ describe("kamera hareketi", () => {
       if (m.from) expect(m).toMatchObject({ kind: "push", amount: MOVE.push });
       expect(Math.abs(m.amount)).toBeLessThan(MOVE[m.kind as Exclude<typeof m.kind, "none">] + 1e-9);
     }
+    // Kırpmanın üstü odanın görülebilir sınırında: yükselen vinç ve geri çekilen kamera üstünü aşar; ileri yaklaşma tutar.
+    const high = { x: 0, y: -0.079 * STAGE.height, scale: 1 };
+    const moves = Array.from({ length: 40 }, (_, i) => moveFor(cam, `h${i}`, pivot, [high, high], []));
+    expect(moves.some((m) => m.from)).toBe(true);
+    for (const m of moves.filter((x) => x.from)) expect(m).toMatchObject({ kind: "push", amount: MOVE.push });
     // İleri yaklaşma çekimin başında 2D karedir, sonunda özneye yaklaşmıştır.
     const fwd = { kind: "push" as const, amount: MOVE.push, pivot, from: true as const };
     close([...viewAt(cam, fwd, 0).pos], [0, cam.h, 0]);
@@ -403,5 +410,32 @@ describe("karenin 3D öğeleri (worldItems)", () => {
     ]);
     const fig = worldItems(odd, cam, worldLayers(odd, cam), boxesOf(odd.placed), paint).find((it) => it.index === 1)!;
     expect(fig.kind === "figure" && fig.sitting).toBeUndefined();
+  });
+});
+
+describe("uzatılmış oda: çizimin kenar renkleri", () => {
+  it("duvar ve zemin bantlarının ortalaması; zemin yoksa duvarın rengi", () => {
+    const w = 100;
+    const h = 100;
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const [r, g, b] = y >= 60 ? [10, 20, 30] : x < 50 ? [200, 0, 0] : [0, 0, 200];
+        data.set([r, g, b, 255], i);
+      }
+    const e = roomEdges(data, w, h, 60);
+    expect(e.wall).toEqual({ l: "#c80000", r: "#0000c8", t: expect.stringMatching(/^#[0-9a-f]{6}$/) });
+    expect(e.floor).toEqual({ l: "#0a141e", r: "#0a141e", b: "#0a141e" });
+    // Çizgi görselin altında: zemin bandı yok, duvar renkleri.
+    const none = roomEdges(data, w, h, 500);
+    expect(none.floor).toEqual({ l: none.wall.l, r: none.wall.r, b: none.wall.t });
+    // Boş görsel: gri.
+    expect(roomEdges(new Uint8ClampedArray(0), 0, 0, 0).wall.l).toBe("#808080");
+  });
+
+  it("duvar–zemin çizgisi derinlik 1'in ayak çizgisi (floorY + 20)", () => {
+    expect(seamOf(stageCam(700))).toBeCloseTo(720, 6);
+    expect(seamOf(stageCam(500))).toBeCloseTo(520, 6);
   });
 });

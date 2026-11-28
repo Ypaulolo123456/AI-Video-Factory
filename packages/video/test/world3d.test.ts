@@ -33,6 +33,17 @@ describe("3D sahnenin parçaları (world3d)", () => {
     expect((1 - ((ndc.y / ndc.w) * 0.5 + 0.5)) * 1080).toBeCloseTo(at[1], 3);
     room.dispose();
     expect(dispose).toHaveBeenCalled();
+    // Kenar renkleri: duvar yanda ve üstte, zemin yanda ve altta (verilmezse paletin rengi).
+    const edged = buildRoom(cam, map, "#334455", { wall: { l: "#ff0000", r: "#00ff00", t: "#0000ff" }, floor: { l: "#111111", r: "#222222", b: "#333333" } });
+    const [f2, w2] = meshes(edged.object);
+    const u = (m: Mesh) => (m.material as ShaderMaterial).uniforms;
+    expect(u(w2!).sideL!.value.getHexString()).toBe("ff0000");
+    expect(u(w2!).edge!.value.getHexString()).toBe("0000ff");
+    expect(u(w2!).isFloor!.value).toBe(0);
+    expect(u(f2!).edge!.value.getHexString()).toBe("333333");
+    expect(u(f2!).isFloor!.value).toBe(1);
+    expect(u(floor!).sideL!.value.getHexString()).toBe("334455");
+    edged.dispose();
     // Çizimsiz oda paletin rengiyle.
     const plain = buildRoom(cam, undefined, "#334455");
     expect((meshes(plain.object)[0]!.material as ShaderMaterial).uniforms.hasMap!.value).toBe(0);

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cancelRender, continueRender, delayRender, getRemotionEnvironment } from "remotion";
 import { NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, WebGLRenderer, type Object3D } from "three";
 import { buildFigure, poseFigure, type Figure, type FigurePart, type PartPose } from "./figure3d.ts";
-import { frustum, type Crop, type Raster, type StageCam, type View, type WorldItem } from "./world.ts";
+import { frustum, roomEdges, seamOf, type Crop, type Raster, type StageCam, type View, type WorldItem } from "./world.ts";
 import { buildCard, buildKeyboard, buildLaptop, buildLights, buildRoom, buildSeat, buildShadowFloor, buildTable, canvasTexture, type Built } from "./world3d.ts";
 
 /** Tuval sahne boyunda (kırpma kameranın içinde: görüntü ekran çözünürlüğünde çizilir). */
@@ -81,13 +81,17 @@ export function WorldRoom({ cam, view, crop, svg, tint, onFail }: { cam: StageCa
     let room: Built | undefined;
     let live = true;
     void (async () => {
-      const map = svg ? canvasTexture(await rasterize({ svg: sized(svg, W * 2, H * 2), px: [W * 2, H * 2] }), false) : undefined;
+      const canvas = svg ? await rasterize({ svg: sized(svg, W * 2, H * 2), px: [W * 2, H * 2] }) : undefined;
+      // Odanın çiziminin dışı kenar renkleriyle sürer: kamera geniş çekimde de dönebilir.
+      const pixels = canvas?.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height);
+      const edges = pixels ? roomEdges(pixels.data, pixels.width, pixels.height, seamOf(cam) * 2) : undefined;
+      const map = canvas ? canvasTexture(canvas, false) : undefined;
       // Çizim hazır olmadan sökülen çekim: doku bırakılır, sahne kurulmaz.
       if (!live) {
         map?.dispose();
         return;
       }
-      room = buildRoom(cam, map, tint);
+      room = buildRoom(cam, map, tint, edges);
       const scene = new Scene();
       scene.add(room.object);
       setStage({ r, scene, camera: new PerspectiveCamera() });

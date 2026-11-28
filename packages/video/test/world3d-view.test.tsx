@@ -61,7 +61,7 @@ const flush = () => act(async () => {
 
 beforeEach(() => {
   vi.stubGlobal("Image", FakeImage);
-  HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ drawImage: vi.fn() })) as never;
+  HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ drawImage: vi.fn(), getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }) })) as never;
 });
 afterEach(() => {
   cleanup();

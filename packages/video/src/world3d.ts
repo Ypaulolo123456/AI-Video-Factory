@@ -20,7 +20,7 @@ import {
   type Texture,
 } from "three";
 import { luminance, plainFill, shapesOf } from "./screen.ts";
-import { WORLD, frustum, type StageCam } from "./world.ts";
+import { WORLD, frustum, type RoomEdges, type StageCam } from "./world.ts";
 import type { VectorAsset } from "@ys/core";
 
 /**
@@ -60,9 +60,20 @@ varying vec4 vBase;
 uniform sampler2D map;
 uniform vec3 tint;
 uniform float hasMap;
+uniform vec3 sideL;
+uniform vec3 sideR;
+uniform vec3 edge;
+uniform float isFloor;
+uniform float fade;
 void main() {
-  vec2 uv = clamp(vBase.xy / vBase.w * 0.5 + 0.5, 0.001, 0.999);
-  vec3 c = hasMap > 0.5 ? texture2D(map, uv).rgb : tint;
+  vec2 uv = vBase.xy / vBase.w * 0.5 + 0.5;
+  vec3 c = hasMap > 0.5 ? texture2D(map, clamp(uv, 0.001, 0.999)).rgb : tint;
+  // Çizimin dışı: duvar yanda ve üstte, zemin yanda ve altta kenar rengiyle sürer (kenarda yumuşak geçiş).
+  if (hasMap > 0.5) {
+    c = mix(c, sideL, clamp(-uv.x / fade, 0.0, 1.0));
+    c = mix(c, sideR, clamp((uv.x - 1.0) / fade, 0.0, 1.0));
+    c = mix(c, edge, isFloor > 0.5 ? clamp(-uv.y / fade, 0.0, 1.0) : clamp((uv.y - 1.0) / fade, 0.0, 1.0));
+  }
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = mix(vec3(l), c, 0.78);
   c = (c - 0.5) * 0.86 + 0.5;
@@ -86,26 +97,43 @@ export function roomProjection(cam: StageCam): Matrix4 {
   return new Matrix4().makePerspective(l, r, t, b, near, 200).multiply(new Matrix4().makeTranslation(0, -cam.h, 0));
 }
 
-/** Odanın boyutu (m): arka duvar ve zemin hareketli kameranın göreceğinden geniş (köşeler roomHolds ile denetlenir). */
-export const ROOM = { half: 30, front: 4, height: 20 } as const;
+/**
+ * Odanın boyutu (m): arka duvar ve zemin hareketli kameranın göreceğinden geniş (köşeler roomHolds ile denetlenir); fade:
+ * çizimin kenarından kenar rengine geçişin genişliği (görselin kesri).
+ */
+export const ROOM = { half: 30, front: 4, height: 20, fade: 0.04 } as const;
 
 /**
  * Oda: zemin (y = 0) ve arka duvar (taban kameradan cam.back uzakta), çizili arka plan taban kameradan izdüşürülür.
  * Çizim yoksa paletin rengi.
  */
-export function buildRoom(cam: StageCam, map: Texture | undefined, tint: string): Built {
-  const material = new ShaderMaterial({
-    uniforms: { map: { value: map ?? null }, base: { value: roomProjection(cam) }, tint: { value: new Color(tint) }, hasMap: { value: map ? 1 : 0 } },
-    vertexShader: ROOM_VERTEX,
-    fragmentShader: ROOM_FRAGMENT,
-    side: DoubleSide,
-  });
+export function buildRoom(cam: StageCam, map: Texture | undefined, tint: string, edges?: RoomEdges): Built {
+  const base = roomProjection(cam);
+  const material = (floor: boolean) => {
+    const [l, r, e] = floor ? [edges?.floor.l, edges?.floor.r, edges?.floor.b] : [edges?.wall.l, edges?.wall.r, edges?.wall.t];
+    return new ShaderMaterial({
+      uniforms: {
+        map: { value: map ?? null },
+        base: { value: base },
+        tint: { value: new Color(tint) },
+        hasMap: { value: map ? 1 : 0 },
+        sideL: { value: new Color(l ?? tint) },
+        sideR: { value: new Color(r ?? tint) },
+        edge: { value: new Color(e ?? tint) },
+        isFloor: { value: floor ? 1 : 0 },
+        fade: { value: ROOM.fade },
+      },
+      vertexShader: ROOM_VERTEX,
+      fragmentShader: ROOM_FRAGMENT,
+      side: DoubleSide,
+    });
+  };
   const group = new Group();
   const depth = cam.back + ROOM.front;
-  const floor = new Mesh(new PlaneGeometry(ROOM.half * 2, depth), material);
+  const floor = new Mesh(new PlaneGeometry(ROOM.half * 2, depth), material(true));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, 0, ROOM.front - depth / 2);
-  const wall = new Mesh(new PlaneGeometry(ROOM.half * 2, ROOM.height), material);
+  const wall = new Mesh(new PlaneGeometry(ROOM.half * 2, ROOM.height), material(false));
   wall.position.set(0, ROOM.height / 2, -cam.back);
   group.add(floor, wall);
   return { object: group, dispose: disposer(group, [map]) };
