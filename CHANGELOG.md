@@ -2,6 +2,13 @@
 
 Releases are cut with `pnpm release`. The Studio shows an update banner when a newer GitHub release exists.
 
+## v0.7.0 (2026-11-28)
+
+- 3D scenes (experimental): a vector episode can be drawn in 3D with three.js (the *3D scene* switch in the new-episode form, `--world` in the CLI). The plan, staging, gestures, lip sync, sound and review stay the same; people become 3D figures, desks and tables in use, chairs someone sits on, laptops and keyboards are built in 3D, the room's drawing is projected onto a floor and a back wall, and every other object stands in the scene as its own drawing.
+- The camera moves in every shot of a 3D scene (a slow orbit around the subject, a push-in, a slide or a crane), only as far as faces stay in frame and the room's drawing still fills it. Name tags and speech bubbles follow the heads; floor shadows fall from the room's light side.
+- A laptop someone types at faces them, so the hands rest on its keys. Robots, mascots and animals keep their drawings and still move, talk and gesture.
+- Known limits: the magnifier inset and macro close-up are off in 3D, a laptop being typed at shows no screen content, people walk across the frame only, and the frame check has not been calibrated on 3D frames yet.
+
 ## v0.6.22 (2026-11-28)
 
 - Typing hands show on the keys: a laptop or keyboard in front of the typist no longer hides their hands, which are now drawn over it (clipped at the desk top), and a laptop left beside the typist on the desk slides in front of them.
