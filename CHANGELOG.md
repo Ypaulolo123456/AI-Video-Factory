@@ -2,6 +2,10 @@
 
 Releases are cut with `pnpm release`. The Studio shows an update banner when a newer GitHub release exists.
 
+## v0.7.4 (2026-11-28)
+
+- The camera move in a 3D scene follows what the shot shows: it pushes in on the object a close-up is about, orbits slowly around a face or two people talking, slides alongside someone walking and rises over a place without people. In 3D episodes the director can also choose the move for each shot (orbit, push in, pull out, slide, rise, lower).
+
 ## v0.7.3 (2026-11-28)
 
 - The room in a 3D scene continues beyond the edges of its drawing, in the drawing's own wall and floor colours, so the camera can orbit, slide and crane in wide shots too instead of only pushing in. Over the existing episodes every shot now moves, and all but 46 of 2452 get their chosen move at full size.
