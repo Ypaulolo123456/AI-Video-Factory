@@ -307,6 +307,11 @@ describe("3D sahne: büyüteç", () => {
     const pushed = frameOf({ kind: "push", amount: 0.12, pivot: [0, 1, -5] }).stand(1.7, at);
     expect(pushed.h).toBeGreaterThan(at.h);
     expect(pushed.w / pushed.h).toBeCloseTo(at.w / at.h, 6);
+    // Duvar düzlemi: tabanda dönüşüm yok, kayan kamerada sola kayar, yaklaşanda büyür.
+    const parse = (css: string) => css.match(/-?[\d.]+/g)!.map(Number);
+    expect(parse(frameOf({ kind: "none", amount: 0, pivot: [0, 1, -5] }).wall).map((v) => Math.round(v * 1000) / 1000)).toEqual([0, 0, 1]);
+    expect(parse(frameOf({ kind: "truck", amount: 0.4, pivot: [0, 1, -5] }).wall)[0]).toBeLessThan(-10);
+    expect(parse(frameOf({ kind: "push", amount: 0.12, pivot: [0, 1, -5] }).wall)[2]).toBeGreaterThan(1);
   });
 
   it("3D sahnede büyüteç çizilir (küçük anlatılan nesne)", () => {

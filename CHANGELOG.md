@@ -4,7 +4,7 @@ Releases are cut with `pnpm release`. The Studio shows an update banner when a n
 
 ## Unreleased
 
-- Crowds in a 3D scene move with the room as the camera slides or pushes in, instead of sliding over the floor.
+- Crowds and floating 3D illustrations in a 3D scene move with the room as the camera slides or pushes in, instead of staying put while the room moves.
 
 ## v0.7.5 (2026-11-28)
 

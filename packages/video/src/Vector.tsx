@@ -4020,6 +4020,11 @@ export interface WorldFrame {
    * kalıyordu, kamera kayınca ya da yaklaşınca oda ve kişiler hareket ederken figüranlar zeminde kayıyordu).
    */
   stand: (meters: number, at: CrowdAt) => CrowdAt;
+  /**
+   * Arka duvarın düzlemi (sahne px'inde CSS dönüşümü): havadaki 3D illüstrasyon kişilerin arkasında çizilir, duvarla
+   * birlikte kayar ve büyür (28 Kas: 2D kırpmada kalıyor, kamera kayınca oda hareket ederken yerinde duruyordu).
+   */
+  wall: string;
 }
 
 /** Klavyedeki eller (keysOver): "behind" ön kolları gizler, { top } yalnız ön kolları masanın üstüne kadar çizer. */
@@ -4139,7 +4144,13 @@ export function worldFrame(
     const h = at.h + fy - hy;
     return { x: at.x + fx, y: at.y + fy, h, w: (at.w * h) / at.h };
   };
-  return { crop, view, items, figures, text, bubble, inset, stand };
+  // Duvar düzlemi: tek uzaklıkta öteleme ve ölçek (yörüngenin küçük eğikliği yok sayılır).
+  const wallD = setup.cam.back - WORLD.wall;
+  const [ax, ay] = shiftOf(setup.cam, view, W / 2, H / 2, wallD);
+  const [bx] = shiftOf(setup.cam, view, W, H / 2, wallD);
+  const s = (W / 2 + bx - ax) / (W / 2);
+  const wall = `translate(${(W / 2 + ax - (s * W) / 2).toFixed(3)}px, ${(H / 2 + ay - (s * H) / 2).toFixed(3)}px) scale(${s.toFixed(5)})`;
+  return { crop, view, items, figures, text, bubble, inset, stand, wall };
 }
 
 function ShotStage({
@@ -4240,7 +4251,9 @@ function ShotStage({
           <AbsoluteFill style={{ transform: cameraTransform(cam, k, centre), transformOrigin: "0 0" }}>
             {BEHIND.has(ambience) && <Ambience kind={ambience} seed={visual.shotId} size={[W, H]} />}
             {DEPTH.has(ambience) && <Ambience kind={ambience} seed={visual.shotId} size={[W, H]} part="far" />}
-            <SceneIllustrations spec={spec} p={p} durationSec={dur} />
+            <AbsoluteFill style={{ transform: w3.wall, transformOrigin: "0 0" }}>
+              <SceneIllustrations spec={spec} p={p} durationSec={dur} />
+            </AbsoluteFill>
             {crowd && <Crowd crowd={spec.crowd!} figures={crowd.figures} p={p} t={t} prefix={`${visual.shotId}-cr-`} lineStyle={lineStyle} floorY={crowd.floorY} place={w3.stand} />}
           </AbsoluteFill>
           <WorldStage cam={setup.cam} view={w3.view} crop={w3.crop} items={w3.items} figures={w3.figures} side={lightOf(bg)} onFail={fail} />
