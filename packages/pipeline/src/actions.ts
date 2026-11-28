@@ -151,9 +151,10 @@ function reviewAgain(state: EpisodeState): void {
 /**
  * Yalnız render ayarı değişti (altyazı, efekt, müzik) ve görüntü render edilmiş haliyle duruyor: önizleme kabul
  * edilmiş sayılır, yeniden render kapıda beklemez. Önizleme kapısı sonradan eklendi; eski bölümlerde onay kaydı yok.
+ * Render hâlâ geçerli olmalı (done.render): 3D'ye çevrilmiş bölümün (setWorld) eski 2D dosyası onayı geri getirmez.
  */
 function keepPreview(state: EpisodeState): void {
-  if (state.render && state.done.keyframes && !state.approvals?.preview) state.approvals = { ...state.approvals, preview: new Date().toISOString() };
+  if (state.render && state.done.keyframes && state.done.render && !state.approvals?.preview) state.approvals = { ...state.approvals, preview: new Date().toISOString() };
 }
 
 export function revokeApproval(state: EpisodeState, gate: Gate): void {
@@ -494,8 +495,9 @@ export function setSfx(state: EpisodeState, enabled: boolean): void {
 /**
  * Vektör bölümü 3D sahneye çevirir ya da geri alır (28 Kas): senaryo, ses, çizimler ve çekim planı aynı kalır; zaman
  * çizelgesi (figür tarifleri ucuz ajanla orada tamamlanır), render ve Short yeniden açılır. Görüntü baştan değiştiği için
- * önizleme onayı kalkar: uzun render başlamadan yapımcı 3D'yi oynatıcıda görür. Paket aşaması açılmaz (paketleyici başlığı
- * yeniden yazardı); kapak görseli paket yeniden açılana kadar 2D kalır.
+ * önizleme onayı kalkar: uzun render başlamadan yapımcı 3D'yi oynatıcıda görür. Son inceleme de açılır: rozetler ve
+ * puanlar 3D kareleri anlatsın. Paket aşaması açılmaz (paketleyici başlığı yeniden yazardı); kapak görseli paket yeniden
+ * açılana kadar 2D kalır.
  */
 export function setWorld(state: EpisodeState, enabled: boolean): void {
   if (motionModeOf(state.input) !== "vector" || (state.input.world === true) === enabled) return;
@@ -505,6 +507,7 @@ export function setWorld(state: EpisodeState, enabled: boolean): void {
   delete state.done.timeline;
   delete state.done.render;
   delete state.done.short;
+  delete state.done.review;
 }
 
 /** Dikey Short'u açar/kapatır: yalnız short aşaması yeniden açılır (yerel render, ücretsiz). */
