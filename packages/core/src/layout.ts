@@ -123,6 +123,18 @@ export const FURNITURE = {
  * ortasından feet × genişlik) eşyanın arkasında kalıyorsa kişi ayaklarını açan en yakın x'e çekilir; yer yoksa eşyanın
  * önüne geçer. Kalça boyundaki masanın ardında durmak olağan (bacaklar masanın arkasında), ona dokunulmaz.
  */
+/**
+ * Üstünde durulan taban (kürsü, sahne, platform, kaide): üstüne konan kişi oturmaz, tablasının üstünde ayakta durur
+ * (28 Kas, Bulgaristan Türkleri s5-sh1: Naim olimpiyat kürsüsünde oturuyordu; 1,47 m'lik kısa adam oturunca arkadaki
+ * ayaktaki seyirciler ondan iri göründü, kare denetimi "arkadaki seyirci önündeki Naim'den çok büyük" dedi). Ad katmanın
+ * varlık kimliğinden. Yerleşimin kişiyi yürüten, yaklaştıran, kenara çeken geçişleri onu tabanından indirmez.
+ */
+export const STAND_ON = /(^|[-_\s])(podiums?|stages?|platforms?|pedestals?|plinths?|dais|rostrums?|soapbox|kaide|sahne)([-_\s]|$)/i;
+export const STAND_NOTE = "tabanın üstünde ayakta";
+
+/** Bir şeyin üstünde ayakta duran kişi (STAND_ON): yerleşim onu yerinden oynatmaz. */
+const mounted = (p: PlacedLayer) => p.on !== undefined && !p.sitting;
+
 export const LOW_FURNITURE = {
   knee: 0.28,
   feet: 0.25,
@@ -162,6 +174,7 @@ function arc(spec: VectorShot, assets: Record<string, VectorAsset>, list: Placed
     (p) =>
       assets[layer(p).asset]!.kind === "character" &&
       !p.sitting &&
+      !mounted(p) &&
       p.heldBy === undefined &&
       p.grounded &&
       layer(p).z === undefined &&
@@ -191,7 +204,7 @@ function converse(spec: VectorShot, assets: Record<string, VectorAsset>, list: P
   if (zoom >= CONVERSE.zoom || spec.math) return;
   const layer = (p: PlacedLayer) => spec.layers[p.index]!;
   const person = (p: PlacedLayer) => assets[layer(p).asset]!.kind === "character";
-  const talkers = list.filter((p) => person(p) && !p.sitting && p.heldBy === undefined && !entering(layer(p))).sort((a, b) => a.x - b.x);
+  const talkers = list.filter((p) => person(p) && !p.sitting && !mounted(p) && p.heldBy === undefined && !entering(layer(p))).sort((a, b) => a.x - b.x);
   const things = list.filter((o) => !person(o) && o.heldBy === undefined);
   // Yürüyerek giren kişinin vardığı yer (son walk/move hedefi; kayarak giren yerinde durur): iki kişi onun aralarına
   // geleceği yeri kapatmaz (PHP s4-sh5: öğrenciler yaklaşınca aralarına yürüyen Lerdorf ikisinin içinden geçiyordu).
@@ -381,7 +394,7 @@ function toWork(spec: VectorShot, assets: Record<string, VectorAsset>, list: Pla
   });
   const boards = list.filter((o) => isWritable(layer(o).asset, assets[layer(o).asset]));
   for (const p of list) {
-    if (!person(p) || p.heldBy !== undefined || entering(layer(p)) || !layer(p).anims.some(working)) continue;
+    if (!person(p) || mounted(p) || p.heldBy !== undefined || entering(layer(p)) || !layer(p).anims.some(working)) continue;
     // Oturanın sandalyesi (oturan hep bir şeyin üstündedir); paylaşılan oturak kaymaz.
     const seat = p.sitting ? list.find((o) => o.index === p.on)! : undefined;
     if (seat && (workSurface(p, surfaces) || list.some((o) => o !== p && o.on === seat.index))) continue;
@@ -494,7 +507,7 @@ function toPoint(spec: VectorShot, assets: Record<string, VectorAsset>, list: Pl
   for (const p of list) {
     // Elinde bir şey tutan yürümez: gösteren el tuttuğunu da kaldırır, hedefe yaklaşınca yüzünün önüne getiriyordu
     // (Android s25-sh1: robot tuttuğu tarifi yüzüne kapattı).
-    if (!person(p) || p.sitting || p.heldBy !== undefined || entering(layer(p)) || layer(p).anims.some(working) || list.some((o) => o.heldBy === p.index)) continue;
+    if (!person(p) || p.sitting || mounted(p) || p.heldBy !== undefined || entering(layer(p)) || layer(p).anims.some(working) || list.some((o) => o.heldBy === p.index)) continue;
     const aim = layer(p).anims.find((a) => a.type === "point" && a.target !== undefined)?.target;
     const t = list.find((o) => o.index === aim && o !== p);
     if (!t || person(t) || t.heldBy !== undefined) continue;
@@ -653,7 +666,12 @@ export function resolveLayout(spec: VectorShot, assets: Record<string, VectorAss
       const baseAsset = assets[spec.layers[base.index]!.asset]!;
       const sized = asset.kind === "character" ? real : readableHeight(real, aspect, READABLE_SIDE.surface, fixes);
       const h = sized * STAGE.pxPerMeter * base.scale;
-      if (asset.kind === "character") {
+      if (asset.kind === "character" && STAND_ON.test(spec.layers[base.index]!.asset)) {
+        // Kürsünün, sahnenin üstünde ayakta: ayakları tablasında, tablanın içinde.
+        const room = surfaceRoom(base.width / 2, h * aspect);
+        const x = clamp(layer.x, base.x - room, base.x + room);
+        out = { index: i, x, y: base.y - base.height * (tableTop(baseAsset.meta) ?? 1), height: h, scale: base.scale, z: base.z + 0.5, sitting: false, grounded: true, on: base.index, fixes: [...fixes, STAND_NOTE] };
+      } else if (asset.kind === "character") {
         // Sandalyede/bankta oturur: ayaklar yerde, oturağın önünde.
         out = { index: i, x: base.x, y: base.y + 2, height: h, scale: base.scale, z: base.z + 0.5, sitting: true, grounded: true, on: base.index, fixes };
       } else if (base.grounded && baseAsset.meta.surface !== undefined && real >= TALL_ON.min && real > (baseAsset.meta.realHeight ?? DEFAULT_REAL_HEIGHT[baseAsset.kind])) {
@@ -666,7 +684,7 @@ export function resolveLayout(spec: VectorShot, assets: Record<string, VectorAss
       } else {
         // Yüzeyin üstünde: yüzey yüksekliği tabanın boyundan; yüzeyden taşmasın. Üstünde biri oturuyorsa oturak
         // (verilen değer), yoksa masa (tableTop).
-        const seat = spec.layers.some((l) => l.on === base.index && assets[l.asset]?.kind === "character");
+        const seat = !STAND_ON.test(spec.layers[base.index]!.asset) && spec.layers.some((l) => l.on === base.index && assets[l.asset]?.kind === "character");
         const surfaceY = base.y - base.height * ((seat ? baseAsset.meta.surface : tableTop(baseAsset.meta)) ?? (baseAsset.kind === "character" ? 0.5 : 1));
         const room = surfaceRoom(base.width / 2, h * aspect);
         const x = clamp(layer.x, base.x - room, base.x + room);
@@ -730,7 +748,7 @@ export function resolveLayout(spec: VectorShot, assets: Record<string, VectorAss
   }
 
   // Aynı derinlikte üst üste binen ayaktaki karakterleri ayır; kadraj dışına taşanları içeri al.
-  const standing = list.filter((p) => !p.sitting && p.heldBy === undefined && assets[spec.layers[p.index]!.asset]?.kind === "character");
+  const standing = list.filter((p) => !p.sitting && !mounted(p) && p.heldBy === undefined && assets[spec.layers[p.index]!.asset]?.kind === "character");
   // Üç ve daha fazla karakter tek geçişte ayrılmıyordu; kenar sınırı da onları yeniden üst üste itebiliyordu.
   // Ayırma + sınır, hiçbir şey kıpırdamayana kadar (en çok N² tur) tekrarlanır.
   const overlapNote = "yanındaki karakterle üst üste biniyordu";
@@ -775,7 +793,7 @@ export function resolveLayout(spec: VectorShot, assets: Record<string, VectorAss
   // karakter, arkasındaki hiçbir yüzü örtmediği en yakın x'e kayar; böyle bir yer yoksa yerinde kalır.
   const people = list.filter((p) => p.heldBy === undefined && assets[spec.layers[p.index]!.asset]?.kind === "character");
   for (const front of people) {
-    if (front.sitting || entering(spec.layers[front.index]!)) continue;
+    if (front.sitting || mounted(front) || entering(spec.layers[front.index]!)) continue;
     const behind = people.filter((q) => q !== front && q.z < front.z);
     const covers = (x: number) =>
       behind.some((q) => {
@@ -805,8 +823,8 @@ export function resolveLayout(spec: VectorShot, assets: Record<string, VectorAss
   const nearest = (from: number, ok: (x: number) => boolean, lo: number, hi: number) =>
     Array.from({ length: 80 }, (_, n) => from + (n % 2 ? 1 : -1) * 20 * Math.ceil((n + 1) / 2)).find((x) => x >= lo && x <= hi && ok(x));
   for (const o of list) {
-    // Yüzeydeki karakter oturur (sitting); geriye nesneler kalır.
-    if (o.on === undefined || o.sitting) continue;
+    // Yüzeydeki karakter oturur ya da tabanın üstünde durur; geriye nesneler kalır.
+    if (o.on === undefined || o.sitting || (mounted(o) && assets[spec.layers[o.index]!.asset]!.kind === "character")) continue;
     const faces = people.filter((q) => q.z < o.z);
     const blocks = (x: number) => faces.some((q) => faceHidden({ ...o, x }, q));
     if (!blocks(o.x)) continue;
@@ -847,7 +865,7 @@ export function resolveLayout(spec: VectorShot, assets: Record<string, VectorAss
     return lift > 0 && lift <= q.height * FURNITURE.lift ? lift : 0;
   };
   for (const q of people) {
-    if (entering(spec.layers[q.index]!)) continue;
+    if (mounted(q) || entering(spec.layers[q.index]!)) continue;
     const front = furniture.filter((o) => o.z > q.z);
     // Kenara çekilirken öndeki ayaktaki kişinin arkasına da girmesin (gövdesi kutusunun ortadaki %60'ı).
     const ahead = people.filter((p) => p !== q && p.z > q.z && !p.sitting);
@@ -890,7 +908,7 @@ export function resolveLayout(spec: VectorShot, assets: Record<string, VectorAss
     return o.z > q.z && o.y > q.y && top < q.y && top > q.y - q.height * LOW_FURNITURE.knee && Math.abs(o.x - x) < o.width / 2 + q.width * LOW_FURNITURE.feet;
   };
   for (const q of people) {
-    if (q.sitting || entering(spec.layers[q.index]!)) continue;
+    if (q.sitting || mounted(q) || entering(spec.layers[q.index]!)) continue;
     const low = furniture.filter((o) => feetHidden(o, q, q.x));
     if (!low.length) continue;
     // Yeni yer: hiçbir alçak eşya ayaklarını, hiçbir eşya ya da öndeki kişi yüzünü örtmez, ayaktaki bir kişinin (hangi

@@ -338,6 +338,7 @@ export const STAGING_RULES = `Staging (code does the physics — do not give pix
 - Floor placement: give x (0–1920, bottom-centre) and depth (0 = right at the camera, 0.3 = front of the room, 0.6 = middle, 1 = against the back wall). Code computes where the feet/base touch the floor, the perspective scale and the real size; things with larger depth are drawn behind.
 - Behind furniture: a person behind a desk gets a larger depth than the desk (desk 0.25, person 0.4); the desk then hides their legs. In front: smaller depth.
 - Sitting: put the person "on" the chair's layer index (chair at depth d, the person is seated on it; legs fold automatically). For a desk worker: chair behind desk, person on chair.
+- Standing on something: a person "on" a podium, stage, platform or pedestal (its id must contain one of those words) stands on its top, e.g. a winner on the victory podium or a speaker on a stage.
 - Objects on furniture: "on": index of the desk/table layer and an x within its width (paper, chip, calculator, lamp on a desk).
 - Holding: "heldBy": index of the character layer; the object follows the right hand (use explain/point/think gestures to show it).
 - Wall items (clock, poster, board on the wall, window props): give y (their bottom edge) and height in px, no depth.

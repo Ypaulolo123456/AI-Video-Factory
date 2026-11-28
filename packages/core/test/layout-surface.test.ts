@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FURNITURE, KEYBOARD_NAME, KEYS, resolveLayout, STAGE, SURFACE_TOP, TALL_ON, tableTop, VectorShot, workTopOf, type VectorAsset } from "../src/index.ts";
+import { FURNITURE, KEYBOARD_NAME, KEYS, resolveLayout, STAGE, STAND_NOTE, STAND_ON, SURFACE_TOP, TALL_ON, tableTop, VectorShot, workTopOf, type VectorAsset } from "../src/index.ts";
 
 const asset = (id: string, kind: VectorAsset["kind"], meta: VectorAsset["meta"] = {}, w = 400, h = 400): VectorAsset => ({ id, kind, svg: "<svg/>", width: w, height: h, meta });
 
@@ -175,3 +175,51 @@ function clampTo(x: number, base: { x: number; width: number }, width: number): 
   const room = Math.max(0, Math.min((base.width / 2) * 0.8, (base.width / 2) * 0.9 - width / 2));
   return Math.min(base.x + room, Math.max(base.x - room, x));
 }
+
+describe("tabanın üstünde ayakta (STAND_ON)", () => {
+  const stage = {
+    ...assets,
+    podium: asset("podium", "prop", { realHeight: 0.8, surface: 0.95, grounded: true }, 800, 500),
+    "victory-stage": asset("victory-stage", "prop", { realHeight: 0.5, surface: 0.9, grounded: true }, 2000, 400),
+    medal: asset("medal", "prop", { realHeight: 0.12 }, 200, 200),
+    lamp: asset("lamp", "prop", { realHeight: 1.6, grounded: true }, 200, 800),
+  };
+  const put = (layers: unknown[], camera?: unknown) => resolveLayout(VectorShot.parse({ layers, ...(camera ? { camera } : {}) }), stage);
+
+  it("kürsüdeki kişi oturmaz, tablasında ayakta durur; kürsünün üstündeki nesne kürsünün tablasında", () => {
+    expect(STAND_ON.test("podium")).toBe(true);
+    expect(STAND_ON.test("p-victory-stage-2")).toBe(true);
+    expect(STAND_ON.test("stagecoach")).toBe(false);
+    const placed = put([{ asset: "podium", x: 960, depth: 0.4 }, { asset: "a", x: 1200, on: 0 }, { asset: "medal", x: 960, on: 0 }]);
+    const [podium, person, medal] = [by(placed, 0), by(placed, 1), by(placed, 2)];
+    expect(person).toMatchObject({ sitting: false, on: 0, grounded: true });
+    expect(person.y).toBeCloseTo(podium.y - podium.height * 0.95, 6);
+    expect(person.fixes).toContain(STAND_NOTE);
+    // Kişi kürsünün tablasının içinde kalır.
+    expect(Math.abs(person.x - podium.x)).toBeLessThan(podium.width / 2);
+    // Kişi oturmuyor: nesne oturak değil tabla yüksekliğinde.
+    expect(medal.y).toBeCloseTo(podium.y - podium.height * 0.95, 6);
+    // Tablası bilinmeyen kaide: çiziminin üst kenarında.
+    const plinth = resolveLayout(VectorShot.parse({ layers: [{ asset: "plinth", x: 960, depth: 0.4 }, { asset: "a", x: 960, on: 0 }] }), { ...stage, plinth: asset("plinth", "prop", { realHeight: 0.6, grounded: true }, 400, 300) });
+    expect(by(plinth, 1).y).toBeCloseTo(by(plinth, 0).y - by(plinth, 0).height, 6);
+  });
+
+  it("geniş çekimde yanındakiyle konuşma mesafesine, kenara, işine, gösterdiğine yürümez; öndeki eşyanın ardından çekilmez", () => {
+    const placed = put(
+      [
+        { asset: "victory-stage", x: 700, depth: 0.5 },
+        { asset: "a", x: 700, on: 0, anims: [{ type: "point", target: 4, start: 0, end: 1 }, { type: "typing", start: 0, end: 1 }] },
+        { asset: "a", x: 1700, depth: 0.5 },
+        { asset: "a", x: 1300, depth: 0.5 },
+        { asset: "lamp", x: 100, depth: 0.5 },
+        { asset: "cabinet", x: 700, depth: 0.1 },
+      ],
+      { zoomFrom: 1, zoomTo: 1, panX: 0 },
+    );
+    const base = by(placed, 0);
+    const on = by(placed, 1);
+    expect(on.x).toBeCloseTo(700, 6);
+    expect(on.y).toBeCloseTo(base.y - base.height * 0.9, 6);
+    expect(on.fixes).toEqual([STAND_NOTE]);
+  });
+});

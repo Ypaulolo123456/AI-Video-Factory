@@ -2,6 +2,10 @@
 
 Releases are cut with `pnpm release`. The Studio shows an update banner when a newer GitHub release exists.
 
+## Unreleased
+
+- A person placed on a podium, stage, platform or pedestal now stands on it instead of sitting, so a winner on the victory podium no longer looks smaller than the crowd behind.
+
 ## v0.7.6 (2026-11-28)
 
 - Crowds and floating 3D illustrations in a 3D scene move with the room as the camera slides or pushes in, instead of staying put while the room moves.

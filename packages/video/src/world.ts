@@ -277,7 +277,8 @@ export function worldLayers(model: Roles, cam: StageCam): Map<number, WorldLayer
       let d = host.d;
       let rest: WorldLayer["rest"];
       if (pl.heldBy !== undefined) d = host.d - WORLD.held;
-      else if (pl.sitting && host.role !== "seat") d = host.d - WORLD.perch;
+      // Levhanın üstünde oturan ya da duran kişi levhanın önünde (aynı uzaklıkta iki levha titreşirdi).
+      else if ((pl.sitting || safe[spec.layers[pl.index]!.asset]!.kind === "character") && host.role !== "seat") d = host.d - WORLD.perch;
       else if (host.role === "table" || host.role === "seat") {
         // Kod mobilyasının üstünde: tablanın ortasında, tablanın yüksekliğinde. Oturan kişi oturağın ortasında.
         d = host.d + host.depth! / 2;
