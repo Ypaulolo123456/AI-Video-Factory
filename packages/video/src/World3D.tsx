@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cancelRender, continueRender, delayRender, getRemotionEnvironment } from "remotion";
 import { NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, WebGLRenderer, type Object3D } from "three";
 import { buildFigure, poseFigure, type Figure, type FigurePart, type PartPose } from "./figure3d.ts";
-import { frustum, roomEdges, seamOf, type Crop, type Raster, type StageCam, type View, type WorldItem } from "./world.ts";
+import { frustum, rasterKey, roomEdges, seamOf, type Crop, type Raster, type StageCam, type View, type WorldItem } from "./world.ts";
 import { buildCard, buildKeyboard, buildLaptop, buildLights, buildRoom, buildSeat, buildShadowFloor, buildTable, canvasTexture, type Built } from "./world3d.ts";
 
 /** Tuval sahne boyunda (kırpma kameranın içinde: görüntü ekran çözünürlüğünde çizilir). */
@@ -54,7 +54,9 @@ export async function rasterize(raster: Raster): Promise<HTMLCanvasElement> {
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(raster.svg)}`;
   try {
     await img.decode();
-    canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const ctx = canvas.getContext("2d");
+    if (ctx && raster.blur) ctx.filter = `blur(${raster.blur}px)`;
+    ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
   } catch {
     // Bozuk çizim: levha boş kalır.
   }
@@ -67,7 +69,24 @@ const tuvalStyle = { position: "absolute", left: 0, top: 0, width: W, height: H 
  * Oda tuvali: çizili arka plan taban kameradan zemine ve arka duvara izdüşürülür, hareketli kameradan çizilir (kişiler,
  * figüranlar ve eşya ayrı tuvallerde üstünde). WebGL açılamazsa onFail.
  */
-export function WorldRoom({ cam, view, crop, svg, tint, onFail }: { cam: StageCam; view: View; crop: Crop; svg?: string | undefined; tint: string; onFail: () => void }) {
+export function WorldRoom({
+  cam,
+  view,
+  crop,
+  svg,
+  tint,
+  blur = 0,
+  onFail,
+}: {
+  cam: StageCam;
+  view: View;
+  crop: Crop;
+  svg?: string | undefined;
+  tint: string;
+  /** Alan derinliği (ekran px); kenar sahnenin zeminine karışmasın diye tuval o kadar büyütülür. */
+  blur?: number;
+  onFail: () => void;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [stage, setStage] = useState<{ r: WebGLRenderer; scene: Scene; camera: PerspectiveCamera }>();
   const [handle] = useState(() => delayRender("world-room"));
@@ -108,7 +127,7 @@ export function WorldRoom({ cam, view, crop, svg, tint, onFail }: { cam: StageCa
     stage.r.render(stage.scene, stage.camera);
     continueRender(handle);
   }, [stage, cam, view, crop, handle]);
-  return <canvas data-world="room" ref={canvas} style={tuvalStyle} />;
+  return <canvas data-world="room" ref={canvas} style={blur ? { ...tuvalStyle, filter: `blur(${blur.toFixed(2)}px)`, transform: `scale(${(1 + (2 * blur) / H).toFixed(4)})` } : tuvalStyle} />;
 }
 
 /** Kök <svg>'yi verilen piksel boyunda, kutuyu dolduracak şekilde ("slice") ayarlar (arka plan dokusu). */
@@ -176,8 +195,8 @@ export function build(item: WorldItem, state: FigureState | undefined, canvas?: 
   if (item.kind === "table") return { kind: "table", built: buildTable(item.w, item.top, item.depth, item.colour) };
   if (item.kind === "seat") return { kind: "seat", built: buildSeat(item.w, item.seat, item.back, item.depth, item.colour) };
   if (item.kind === "keyboard") return { kind: "keyboard", built: buildKeyboard(item.w, item.colour) };
-  if (item.kind === "laptop") return { kind: "laptop", built: buildLaptop(item.w, item.colour, canvas ? canvasTexture(canvas) : undefined, item.uv), ...(item.raster ? { key: item.raster.svg } : {}) };
-  return { kind: "card", built: buildCard(item.w, item.h, canvasTexture(canvas!)), key: item.raster.svg };
+  if (item.kind === "laptop") return { kind: "laptop", built: buildLaptop(item.w, item.colour, canvas ? canvasTexture(canvas) : undefined, item.uv), ...(item.raster ? { key: rasterKey(item.raster) } : {}) };
+  return { kind: "card", built: buildCard(item.w, item.h, canvasTexture(canvas!)), key: rasterKey(item.raster) };
 }
 
 /** Öğenin dokusu (levha ve ekranlı dizüstü); dokusu yoksa undefined. */
@@ -243,7 +262,7 @@ export function WorldStage({
       const state = figures.get(item.index);
       const raster = rasterOf(item);
       const have = live.get(item.index);
-      if (have && (!raster || have.key === raster.svg)) {
+      if (have && (!raster || have.key === rasterKey(raster))) {
         place(have, item, state);
         continue;
       }

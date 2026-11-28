@@ -4045,7 +4045,17 @@ export function rasterPx(w: number, h: number, zoom: number): [number, number] {
  */
 export function worldFrame(
   setup: WorldSetup,
-  o: Pick<ShotModel, "spec" | "safe" | "placed" | "cam" | "centre" | "keys"> & { drawnAt: Map<number, PlacedLayer>; motions: Map<number, Motion>; k: number; p: number; dur: number; shotId: string; paper?: string | undefined },
+  o: Pick<ShotModel, "spec" | "safe" | "placed" | "cam" | "centre" | "keys"> & {
+    drawnAt: Map<number, PlacedLayer>;
+    motions: Map<number, Motion>;
+    k: number;
+    p: number;
+    dur: number;
+    shotId: string;
+    paper?: string | undefined;
+    /** Alan derinliği: katmanın bulanıklığı (ekran px, depthOfField); levhanın dokusuna basılır. */
+    blur?: Map<number, number> | undefined;
+  },
 ): WorldFrame {
   const { spec, safe, placed, drawnAt, motions, k, p, dur, shotId, paper } = o;
   const crop = cropAt(o.cam, k, o.centre);
@@ -4077,10 +4087,13 @@ export function worldFrame(
     const box = mk.face?.box;
     const face = mk.face && box && (draw === undefined || draw >= 1) ? `<g transform="translate(${flip ? box.x + box.w : box.x} ${box.y})${flip ? " scale(-1 1)" : ""}">${mk.face.svg}</g>` : "";
     const px = rasterPx(d.width, d.height, zoom);
+    // Ekran px'i doku px'ine (dokunun kutuya oranı / kameranın ölçeği); yarım px adımla: her karede yeniden rasterlanmasın.
+    const soft = Math.round((o.blur?.get(i) ?? 0) * 2) / 2;
+    const blur = soft ? Math.round(((soft * px[0]) / d.width / lensScale(o.cam, k)) * 10) / 10 : 0;
     // Yalnız ön kollar: geri kalanı gizli (parçalar görünür kalır), masanın üstünden aşağısı kırpılır.
     const tr = motions.get(i)!.tr;
     const body = hands && hands !== "behind" ? `<defs><clipPath id="${shotId}-${i}-kc"><rect width="${d.width}" height="${Math.max(0, d.height - Math.max(0, (d.y + tr.y - hands.top) / tr.scale)).toFixed(2)}"/></clipPath></defs><g clip-path="url(#${shotId}-${i}-kc)" style="visibility:hidden">${mk.svg}</g>` : mk.svg + face;
-    return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${px[0]}" height="${px[1]}" viewBox="0 0 ${d.width} ${d.height}">${css ? `<style>${css}</style>` : ""}${body}</svg>`, px };
+    return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${px[0]}" height="${px[1]}" viewBox="0 0 ${d.width} ${d.height}">${css ? `<style>${css}</style>` : ""}${body}</svg>`, px, ...(blur ? { blur } : {}) };
   };
   const screen = (i: number): [number, number, number, number] | undefined => {
     const { d, mk } = markup(i);
@@ -4231,7 +4244,7 @@ function ShotStage({
   const fail = useCallback(() => setFailed(true), []);
   const live3d = Boolean(world) && !failed && !bg?.meta.exact;
   const setup = useMemo(() => (live3d ? worldSetup({ spec, safe, placed, cam, centre, subject }, visual.shotId) : undefined), [live3d, spec, safe, placed, cam, centre, subject, visual.shotId]);
-  const w3 = setup ? worldFrame(setup, { spec, safe, placed, cam, centre, keys, drawnAt, motions, k, p, dur, shotId: visual.shotId, paper }) : undefined;
+  const w3 = setup ? worldFrame(setup, { spec, safe, placed, cam, centre, keys, drawnAt, motions, k, p, dur, shotId: visual.shotId, paper, blur: dof?.layers }) : undefined;
   // Suluboyada odanın saydam boyası kâğıdın üstünde (koyu palet degradesi zemini çamur rengine çeviriyordu).
   const stage = (
     <AbsoluteFill style={{ overflow: "hidden", background: flat ? c0 : (paper ?? `linear-gradient(160deg, ${c0}, ${c1})`) }}>
@@ -4246,7 +4259,7 @@ function ShotStage({
       )}
       {w3 && setup ? (
         <>
-          <WorldRoom cam={setup.cam} view={w3.view} crop={w3.crop} svg={bg?.svg} tint={c0} onFail={fail} />
+          <WorldRoom cam={setup.cam} view={w3.view} crop={w3.crop} svg={bg?.svg} tint={c0} blur={dof?.bg ?? 0} onFail={fail} />
           {/* Odayla kişiler arasında 2D kalanlar: arkadaki atmosfer, 3D illüstrasyon, figüranlar (2D kamerayla). */}
           <AbsoluteFill style={{ transform: cameraTransform(cam, k, centre), transformOrigin: "0 0" }}>
             {BEHIND.has(ambience) && <Ambience kind={ambience} seed={visual.shotId} size={[W, H]} />}
@@ -4254,7 +4267,7 @@ function ShotStage({
             <AbsoluteFill style={{ transform: w3.wall, transformOrigin: "0 0" }}>
               <SceneIllustrations spec={spec} p={p} durationSec={dur} />
             </AbsoluteFill>
-            {crowd && <Crowd crowd={spec.crowd!} figures={crowd.figures} p={p} t={t} prefix={`${visual.shotId}-cr-`} lineStyle={lineStyle} floorY={crowd.floorY} place={w3.stand} />}
+            {crowd && crowdOf(<Crowd crowd={spec.crowd!} figures={crowd.figures} p={p} t={t} prefix={`${visual.shotId}-cr-`} lineStyle={lineStyle} floorY={crowd.floorY} place={w3.stand} />)}
           </AbsoluteFill>
           <WorldStage cam={setup.cam} view={w3.view} crop={w3.crop} items={w3.items} figures={w3.figures} side={lightOf(bg)} onFail={fail} />
         </>

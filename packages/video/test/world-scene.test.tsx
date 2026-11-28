@@ -163,6 +163,13 @@ describe("3D sahne kurgusu (worldSetup, worldFrame)", () => {
     expect(w.items.find((it) => it.index === 1)).toMatchObject({ kind: "laptop", away: true });
     // Çekimin başında elle çizilen nesnenin ekranı yok (ekransız lamba); televizyonun ekranı hep var.
     expect(at(0).items.find((it) => it.index === 5)).toBeDefined();
+    // Alan derinliği: bulanık katmanın dokusu bulanık (ekran px'i doku px'ine, yarım px adımla); net olan net.
+    const f = shotFrame(model, { shotId: v.shotId, frame: 100, fps: 30, durationInFrames: 300, width: 1920, height: 1080, insets: false, overlay: false });
+    const soft = worldFrame(setup, { ...model, drawnAt: f.drawnAt, motions: f.motions, k: 1, p: 1, dur: 10, shotId: v.shotId, blur: new Map([[3, 4.1]]) });
+    const robo = soft.items.find((it) => it.index === 3) as unknown as { raster: { blur: number; px: [number, number] } };
+    const box = f.drawnAt.get(3)!;
+    expect(robo.raster.blur).toBeCloseTo((4 * robo.raster.px[0]) / box.width / model.cam.zoomTo, 1);
+    expect((soft.items.find((it) => it.index === 4) as unknown as { raster: { blur?: number } }).raster.blur).toBeUndefined();
   });
 
   it("çizimli bölümde masa ve dizüstü levha; yazan kuklanın ön kolları dizüstünün önündeki ikinci levhada", () => {

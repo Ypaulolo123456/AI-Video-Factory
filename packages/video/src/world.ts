@@ -530,7 +530,12 @@ export interface WorldBox {
 export interface Raster {
   svg: string;
   px: [number, number];
+  /** Alan derinliği: dokunun bulanıklığı (doku px'i; yoksa net). */
+  blur?: number;
 }
+
+/** Levhanın önbellek anahtarı: çizim ve bulanıklığı (bulanıklık değişince yeniden rasterlanır). */
+export const rasterKey = (raster: Raster): string => (raster.blur ? `${raster.blur}|${raster.svg}` : raster.svg);
 
 /** Kod mobilyasının ve figürün ortak alanları: dünya konumu (önün alt ortası), saydamlık. */
 interface ItemBase {

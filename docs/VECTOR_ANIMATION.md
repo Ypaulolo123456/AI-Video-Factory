@@ -165,7 +165,7 @@ and keyboards get built in 3D (a laptop someone types at then faces them, so the
 every pack got matte figures, and toy-like 3D people stood in front of engraved or flat drawings. The camera moves in every shot, and the move follows the shot: a push-in on the object a close-up is about, a slow
 orbit around a face or around two people talking, a slide alongside someone walking, a rising crane over a place
 without people (the director can also choose it), only as far as faces stay in frame and the room's drawing still fills it; name tags and speech bubbles follow
-the heads, and the magnifier inset's pointer follows its object. Robots, mascots and animals keep their drawings and
+the heads, and the magnifier inset's pointer follows its object; crowds and floating 3D illustrations move with the room, and depth of field softens the room and the drawings away from the subject as in the flat scene. Robots, mascots and animals keep their drawings and
 still move, talk and gesture. The macro close-up is not used in 3D.
 
 ## Joint limits and pre-render checks

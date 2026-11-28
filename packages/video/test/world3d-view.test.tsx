@@ -76,6 +76,12 @@ describe("3D sahne: rasterlama", () => {
     expect([ok.width, ok.height]).toEqual([30, 20]);
     const bad = await rasterize({ svg: "<svg id='bad'/>", px: [5, 5] });
     expect(bad.width).toBe(5);
+    // Alan derinliği: çizim bulanık basılır.
+    const ctx = { drawImage: vi.fn(), filter: "none" };
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ctx) as never;
+    await rasterize({ svg: "<svg/>", px: [30, 20], blur: 2.5 });
+    expect(ctx.filter).toBe("blur(2.5px)");
+    expect(ctx.drawImage).toHaveBeenCalled();
   });
 
   it("kök <svg> piksel boyunda, kutuyu doldurarak", () => {
@@ -108,6 +114,13 @@ describe("3D sahne: oda tuvali", () => {
     early.unmount();
     await flush();
     expect(gl.renders).toHaveLength(1);
+  });
+
+  it("alan derinliği: oda tuvali bulanık, kenarı zemine karışmasın diye o kadar büyük", () => {
+    const { container } = render(<WorldRoom cam={cam} view={view} crop={crop} tint="#334455" blur={5.4} onFail={() => {}} />);
+    const style = container.querySelector<HTMLCanvasElement>("canvas[data-world=room]")!.style;
+    expect(style.filter).toBe("blur(5.40px)");
+    expect(style.transform).toBe(`scale(${(1 + 10.8 / 1080).toFixed(4)})`);
   });
 
   it("WebGL açılamazsa onFail ve kare bekletilmez", () => {
@@ -198,9 +211,15 @@ describe("3D sahne: kişiler ve eşya tuvali", () => {
     await flush();
     expect(gl.renders).toHaveLength(3);
     expect(scene.children).toHaveLength(count);
+    // Yalnız bulanıklığı değişen levha da yeniden rasterlanır.
+    const blurred = card("<svg id='b'/>");
+    rerender(<WorldStage {...props} items={[figure, table, { ...blurred, raster: { ...blurred.raster, blur: 3 } }]} />);
+    expect(rem.delayed.filter((d) => d === "world-raster").length).toBeGreaterThan(2);
+    await flush();
+    expect(gl.renders).toHaveLength(4);
     // Bu karede olmayan öğe gizlenir.
     rerender(<WorldStage {...props} items={[figure]} />);
-    expect(gl.renders).toHaveLength(4);
+    expect(gl.renders).toHaveLength(5);
     // Pozu bilinmeyen figür kurulmaz.
     rerender(<WorldStage {...props} figures={new Map()} items={[{ ...figure, index: 5 }]} />);
     unmount();
