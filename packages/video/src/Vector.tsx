@@ -56,7 +56,8 @@ import { cameraDrift, depthOfField, lensScale, motionBlur, screenGlow } from "./
 import { keyLight, lightOf } from "./light.ts";
 import { isMaterialEntrance, visualVector } from "./entrance.ts";
 import { Ambience, weatherIn } from "./Ambience.tsx";
-import { Crowd, crowdFigures, crowdZ, type CrowdAt, type CrowdFigure } from "./crowd.tsx";
+import { Crowd, crowdFigures, crowdZ, figureAt, type CrowdAt, type CrowdFigure } from "./crowd.tsx";
+import { CROWD } from "./crowd-timing.ts";
 import { armBeats, BEAT, pulseAt, speechBeats, strokeAt } from "./beats.ts";
 import { CALLOUT, CALLOUT_SPOTS, calloutBlocked, calloutCost, calloutScale, calloutTarget, isFurniture, leaderTip, overlap, type Box } from "./callout.ts";
 import { Figure3D } from "./Figure3D.tsx";
@@ -3415,7 +3416,8 @@ export function shotModel(
   const macro = bg?.meta.exact || overlay ? undefined : macroOf(spec, placed, cam, centre, subject, (i) => kindOf(i) === "prop", (i) => kindOf(i) === "character");
   const staged = three ? { ...spec, three } : spec;
   const keys = keysOver(spec, placed, safe);
-  return { spec: staged, safe, placed, framing, ...(bg ? { bg } : {}), keep, cam, centre, ...(subject === undefined ? {} : { subject }), fit, problems, ...(crowd ? { crowd } : {}), ...(macro === undefined ? {} : { macro }), ...(keys.size ? { keys } : {}) };
+  const framedCrowd = crowd && { ...crowd, figures: crowdInFrame(crowd.figures, spec.crowd!, crowd.floorY, cam, centre) };
+  return { spec: staged, safe, placed, framing, ...(bg ? { bg } : {}), keep, cam, centre, ...(subject === undefined ? {} : { subject }), fit, problems, ...(framedCrowd ? { crowd: framedCrowd } : {}), ...(macro === undefined ? {} : { macro }), ...(keys.size ? { keys } : {}) };
 }
 
 /**
@@ -3966,6 +3968,24 @@ export function shotFrame(
 export function cropAt(cam: VectorShot["camera"], k: number, centre: boolean): Crop {
   const { tx, ty, scale, panX } = cameraAt(cam, k, centre);
   return { x: -tx / scale - (panX / 100) * W, y: -ty / scale, scale };
+}
+
+/**
+ * Kadrajın yan kenarında şerit kalacak figüran çizilmez: kameranın iki ucunda her figüran ya en az CROWD.sliver'ı kadar
+ * kadrajda ya da (FACE_SAFE.out) dışarıda. Kalabalık kameradan önce dizilir; yer kamera kesinleşince ayıklanır.
+ */
+export function crowdInFrame(figures: readonly CrowdFigure[], crowd: NonNullable<VectorShot["crowd"]>, floorY: number, cam: VectorShot["camera"], centre: boolean): CrowdFigure[] {
+  const ends = ([0, 1] as const).map((k) => {
+    const c = cropAt(cam, k, centre);
+    return { k, l: c.x, r: c.x + W / c.scale };
+  });
+  return figures.filter((f) =>
+    ends.every(({ k, l, r }) => {
+      const at = figureAt(f, crowd, k, floorY);
+      const seen = Math.max(0, Math.min(at.x + at.w / 2, r) - Math.max(at.x - at.w / 2, l)) / at.w;
+      return seen <= FACE_SAFE.out || seen >= CROWD.sliver;
+    }),
+  );
 }
 
 /** Çekimin 3D kurgusu (kareden bağımsız): kamera, katmanların rolü ve uzaklığı, kamera hareketi. */

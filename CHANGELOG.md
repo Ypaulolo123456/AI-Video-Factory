@@ -5,6 +5,7 @@ Releases are cut with `pnpm release`. The Studio shows an update banner when a n
 ## Unreleased
 
 - A person placed on a podium, stage, platform or pedestal now stands on it instead of sitting, so a winner on the victory podium no longer looks smaller than the crowd behind.
+- Crowd members who would show only as a sliver at the edge of the frame are left out, instead of being cut by the frame edge.
 
 ## v0.7.6 (2026-11-28)
 

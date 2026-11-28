@@ -202,3 +202,22 @@ describe("figüranlar: ne yapıyor", () => {
     expect(container.querySelector("style")!.textContent).toContain("#c-0-fl{");
   });
 });
+
+describe("kadraj kenarındaki figüran (crowdInFrame)", () => {
+  it("iki uçta ya en az sliver'ı kadar kadrajda ya da dışarıda; yaklaşan kamerada kenara düşen şerit çizilmez", async () => {
+    const { crowdInFrame } = await import("../src/Vector.tsx");
+    const c = crowd({ size: "group", action: "stand" });
+    const base: CrowdFigure = crowdFigures(c, "seed", FLOOR, [])[0]!;
+    const w = figureAt(base, c, 0, FLOOR).w;
+    const at = (x: number): CrowdFigure => ({ ...base, x });
+    const still = { zoomFrom: 1, zoomTo: 1, panX: 0 };
+    // Tamamı içeride, yarısından çoğu içeride, tamamen dışarıda kalır; şerit gider.
+    const kept = crowdInFrame([at(960), at(w * 0.1), at(-w), at(-w * 0.3)], c, FLOOR, still, false);
+    expect(kept.map((f) => f.x)).toEqual([960, w * 0.1, -w]);
+    expect(CROWD.sliver).toBe(0.5);
+    // Yaklaşan kamerada sonunda kenara düşen figüran baştan çizilmez.
+    const push = { zoomFrom: 1, zoomTo: 1.6, panX: 0, focusX: 960, focusY: 540 };
+    const edge = crowdInFrame([at(960), at(330)], c, FLOOR, push, false);
+    expect(edge.map((f) => f.x)).toEqual([960]);
+  });
+});

@@ -16,6 +16,11 @@ export const CROWD = {
   advance: 0.16,
   /** Kalabalığın arkasında kalan katmanın çevresindeki boşluk (px): figüran anlatılan şeyi örtmez. */
   margin: 24,
+  /**
+   * Yan kenarda kesilen figüran en az bu kadarı kadrajdaysa kalır, yoksa çizilmez (28 Kas, Bulgaristan Türkleri taslak
+   * incelemesi: s5-sh2'de sol kenarda bir figüranın şeridi "kenarda kesik kişi" sayıldı, büyük kusur).
+   */
+  sliver: 0.5,
   /** Arka plan düzlemi: kadrodan biraz soluk ve koyu. */
   filter: "saturate(0.8) brightness(0.93)",
   /** Protestoda yumruk (ve slogan) vuruşu, Hz. */
