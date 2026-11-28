@@ -16,6 +16,7 @@ import {
   propPhysics,
   REVIEW_CHECKS,
   sceneCritic,
+  WORLD_REVIEW,
   SceneCriticOut,
   FILM_CHECKS,
   filmCritic,
@@ -237,6 +238,11 @@ describe("görsel denetçiler", () => {
     const m = await capture((d) => sceneCritic(shots, [], d, true, { artStyle: "manga screentone", palette: ["#111111", "#eeeeee"] }));
     expect(m.system).toContain("(art style: manga screentone; palette: #111111, #eeeeee, subtitles at the bottom)");
     expect(m.system).toContain("not problems. Do not report them and do not give lessons about the palette or the style");
+    // 3D sahne: denetçi karışık görünümün kasıtlı olduğunu bilir; 2D bölümde bu not yok.
+    expect(m.system).not.toContain(WORLD_REVIEW);
+    const w = await capture((d) => sceneCritic(shots, [], d, true, undefined, true));
+    expect(w.system).toContain(WORLD_REVIEW);
+    expect(WORLD_REVIEW).toContain("intended look");
   });
 
   it("kontrol listesi: her madde şemada zorunlu, kanıt karardan önce; puanı ve bulguları kod çıkarır", () => {

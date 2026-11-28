@@ -27,6 +27,12 @@ export const WORLD = {
   stack: 0.03,
   /** Levha olarak duran oturağa (taht, banket) oturan, levhanın bu kadar önünde (m): gövdesi oturağın içine gömülmez. */
   perch: 0.12,
+  /**
+   * Oturan kişinin dizi: yerden boyunun knee kesri yükseklikte, kalçadan thigh kesri önde. Tablası dizinin altında kalan
+   * (alçak) masa dizlerden önce biter: oturan keşişin dizleri alçak masanın üstüne taşıyordu (Bulgaristan s3-sh1).
+   */
+  knee: 0.3,
+  thigh: 0.25,
   /** Kod masası: derinlik (m; arkasındaki kişiye gap kalır), en az min, tabla kalınlığı, ayak kalınlığı. */
   desk: { depth: 0.7, min: 0.3, gap: 0.12, slab: 0.04, leg: 0.045, none: 0.6 },
   /** Kod oturağı: oturak derinliği ve genişliği (çizimin genişliğinin kesri). */
@@ -128,6 +134,8 @@ export interface WorldLayer {
   d: number;
   /** Kod masası ve oturağın derinliği (m, önden arkaya). */
   depth?: number;
+  /** Kod masası: arkasında oturanın dizleri için ek boşluk (m; alçak masa). */
+  clear?: number;
   /** Yüzeydeki nesne: tabanının üstünde (yükseklik m, derinlik ortası). */
   rest?: { y: number; d: number };
 }
@@ -188,10 +196,20 @@ export function worldLayers(model: Roles, cam: StageCam): Map<number, WorldLayer
       continue;
     }
     const pl = byIndex.get(w.index)!;
+    const m = (p: PlacedLayer, d: number) => (p.height * d) / cam.f;
+    const top = m(pl, w.d) * tableTop(safe[spec.layers[pl.index]!.asset]!.meta)!;
+    // Oturan kişinin yeri oturağından (henüz çözülmedi): oturağın ölçeğinden, oturağın ortasında.
+    const seated = (o: PlacedLayer) => (o.on !== undefined && out.get(o.on)?.role === "seat" ? out.get(o.on)!.d + WORLD.seat.depth / 2 : undefined);
     const gaps = placed
-      .filter((o) => o.index !== w.index && safe[spec.layers[o.index]!.asset]!.kind === "character" && out.has(o.index) && overlaps(o, pl))
-      .map((o) => out.get(o.index)!.d - w.d - WORLD.desk.gap)
-      .filter((g) => g > 0);
+      .filter((o) => o.index !== w.index && safe[spec.layers[o.index]!.asset]!.kind === "character" && (out.has(o.index) || seated(o) !== undefined) && overlaps(o, pl))
+      .map((o) => {
+        const d = out.get(o.index)?.d ?? seated(o)!;
+        const h = m(o, d);
+        // Alçak masada oturanın dizleri tablanın önüne değil üstüne gelirdi: masa dizlerden önce biter.
+        const knees = o.sitting && top < h * WORLD.knee ? h * WORLD.thigh : 0;
+        w.clear = Math.max(w.clear ?? 0, knees);
+        return d - w.d - WORLD.desk.gap - knees;
+      });
     w.depth = Math.max(WORLD.desk.min, Math.min(WORLD.desk.depth, ...(gaps.length ? gaps : [WORLD.desk.none])));
   }
   // Bağlı olanlar (tabanı/tutanı önce çözülür; zincir olabilir: masadaki kutunun üstündeki).
@@ -245,7 +263,7 @@ function separate({ placed }: Roles, out: Map<number, WorldLayer>): void {
       if (related(pl, prev) && (solid(me) || solid(them))) continue;
       const figure = me.role === "figure" || them.role === "figure";
       // Önde duran kod mobilyası arkasıyla birlikte: arkadaki figüre masa boşluğu, levhaya stack.
-      const need = me.depth !== undefined ? me.depth + (figure ? WORLD.desk.gap : WORLD.stack) : figure ? WORLD.apart : WORLD.stack;
+      const need = me.depth !== undefined ? me.depth + (figure ? WORLD.desk.gap + (me.clear ?? 0) : WORLD.stack) : figure ? WORLD.apart : WORLD.stack;
       if (me.d > them.d - need) {
         const d = them.d - need;
         const shift = d - me.d;

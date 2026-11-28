@@ -202,6 +202,49 @@ describe("katmanların rolü ve uzaklığı (worldLayers)", () => {
   });
 });
 
+describe("oturanın dizleri ve masa", () => {
+  const low = asset("low-table", "prop", { realHeight: 0.4, surface: 0.9, grounded: true }, 1000, 400);
+  const extra = { ...assets, low, lowtable: low };
+  const build = (layers: unknown[]) => {
+    const spec = VectorShot.parse({ background: "room", layers });
+    return { spec, safe: extra, placed: resolveLayout(spec, extra) };
+  };
+
+  it("alçak masanın ardında oturanın dizleri için masa kısalır; normal masada dizler tablanın altına girer", () => {
+    const at = (table: string) => {
+      const m = build([
+        { asset: "chair", x: 960, depth: 0.45 },
+        { asset: "ann", x: 960, on: 0, anims: [{ type: "writing", start: 0, end: 1 }] },
+        { asset: table, x: 960, depth: 0.25 },
+        { asset: "cup", x: 900, on: 2 },
+      ]);
+      return worldLayers(m, cam).get(2)!;
+    };
+    const lowT = at("lowtable");
+    const desk = at("desk");
+    expect(lowT.clear).toBeGreaterThan(0);
+    expect(desk.clear).toBe(0);
+    expect(lowT.depth!).toBeLessThanOrEqual(desk.depth!);
+  });
+
+  it("levha oturakta oturan masanın derinliğine sayılmaz; öndeki boş sandalye figürün önüne alınır", () => {
+    const m = build([
+      { asset: "throne", x: 960, depth: 0.45 },
+      { asset: "ann", x: 960, on: 0 },
+      { asset: "desk", x: 960, depth: 0.2 },
+      { asset: "cup", x: 900, on: 2 },
+    ]);
+    expect(worldLayers(m, cam).get(2)!.depth).toBe(WORLD.desk.none);
+    const chair = build([
+      { asset: "ann", x: 960, depth: 0.3 },
+      { asset: "chair", x: 960, depth: 0.3, z: 90 },
+      { asset: "bob", x: 990, on: 1 },
+    ]);
+    const l = worldLayers(chair, cam);
+    expect(l.get(1)!.d).toBeCloseTo(l.get(0)!.d - WORLD.seat.depth - WORLD.desk.gap, 6);
+  });
+});
+
 describe("kamera hareketi", () => {
   const pivot = unproject(cam, 960, 600, 5);
   const crop = { x: 0, y: 0, scale: 1 };

@@ -239,3 +239,32 @@ describe("3D sahne: odaksız kamera", () => {
     expect(bare.move.pivot[2]).toBeLessThan(0);
   });
 });
+
+describe("3D sahne: büyüteç", () => {
+  it("büyüteç yerinde kalır, göstergesi nesnenin hareketli kameradaki yerine kayar; tabanda kayma yok", () => {
+    const v = visual(SHOT);
+    const model = shotModel(visualVector(v, ASSETS, 30)!, ASSETS, "outline", 1920, 1080, false, 10);
+    const f = shotFrame(model, { shotId: v.shotId, frame: 150, fps: 30, durationInFrames: 300, width: 1920, height: 1080, insets: false, overlay: false });
+    const setup = worldSetup(model, "s1-sh1");
+    const inset = { asset: model.safe.tv!, target: [1500, 600] as [number, number], at: [300, 300] as [number, number] };
+    const still = worldFrame({ ...setup, move: { kind: "none", amount: 0, pivot: [0, 1, -5] } }, { ...model, drawnAt: f.drawnAt, motions: f.motions, k: 0.5, p: 0.5, shotId: v.shotId });
+    expect(still.inset(inset).target[0]).toBeCloseTo(1500, 6);
+    const moving = worldFrame({ ...setup, move: { kind: "truck", amount: 0.4, pivot: [0, 1, -5] } }, { ...model, drawnAt: f.drawnAt, motions: f.motions, k: 1, p: 1, shotId: v.shotId });
+    const out = moving.inset(inset);
+    expect(out.at).toEqual([300, 300]);
+    expect(out.target[0]).not.toBeCloseTo(1500, 3);
+  });
+
+  it("3D sahnede büyüteç çizilir (küçük anlatılan nesne)", () => {
+    clock.frame = 200;
+    const vec = { layers: [{ asset: "ann", x: 1300, depth: 0.5 }, { asset: "cup", x: 0, heldBy: 0 }, { asset: "panorama", x: 960, y: 1080, height: 1080 }] };
+    const assets = {
+      ...ASSETS,
+      cup: asset("cup", "prop", '<svg viewBox="0 0 100 100"><rect id="cup" width="100" height="100" fill="#00ff00"/></svg>', 100, 100, { realHeight: 0.3 }),
+      panorama: asset("panorama", "prop", '<svg viewBox="0 0 1920 1080"><rect id="panorama" width="1920" height="1080" fill="#999999"/></svg>', 1920, 1080, { grounded: false }),
+    };
+    const { container } = render(<VectorScene visual={visual(vec)} assets={assets} palette={[]} world />);
+    expect(container.querySelector("[data-world=stage]")).not.toBeNull();
+    expect(container.querySelector('[data-callout="cup"]')).not.toBeNull();
+  });
+});

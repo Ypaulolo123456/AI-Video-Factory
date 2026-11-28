@@ -4004,6 +4004,8 @@ export interface WorldFrame {
   text: (t: PlacedText) => PlacedText;
   /** Konuşma balonu konuşanın kafasıyla birlikte kayar. */
   bubble: (b: BubbleView) => BubbleView;
+  /** Büyüteç yerinde kalır, göstergesi nesnenin hareketli kameradaki yerine kayar. */
+  inset: (i: NonNullable<ShotFrame["inset"]>) => NonNullable<ShotFrame["inset"]>;
 }
 
 /** Kafaya bağlı yazının en çok bu kadar uzaktaki kafaya bağlandığı sayılır (ekran px). */
@@ -4089,7 +4091,14 @@ export function worldFrame(
     const mv = ([px, py]: readonly [number, number]): [number, number] => [px + h.dx, py + h.dy];
     return { ...b, box: { ...b.box, x: b.box.x + h.dx, y: b.box.y + h.dy }, ...(b.tail ? { tail: { base: [mv(b.tail.base[0]), mv(b.tail.base[1])], tip: mv(b.tail.tip) } } : {}) };
   };
-  return { crop, view, items, figures, text, bubble };
+  const inset = (i: NonNullable<ShotFrame["inset"]>): NonNullable<ShotFrame["inset"]> => {
+    // Büyütecin nesnesi: aynı çizimi kullanan ilk katman (büyüteç her zaman bir katmanın nesnesine açılır).
+    const index = spec.layers.findIndex((l) => safe[l.asset]?.id === i.asset.id);
+    const [sx, sy] = [i.target[0] / crop.scale + crop.x, i.target[1] / crop.scale + crop.y];
+    const [dx, dy] = shiftOf(setup.cam, view, sx, sy, setup.layers.get(index)!.d);
+    return { ...i, target: [i.target[0] + dx * crop.scale, i.target[1] + dy * crop.scale] };
+  };
+  return { crop, view, items, figures, text, bubble, inset };
 }
 
 function ShotStage({
@@ -4296,8 +4305,8 @@ function ShotStage({
       {!flat && <AbsoluteFill style={{ background: "radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.32) 100%)" }} />}
       {!BEHIND.has(ambience) && <Ambience kind={ambience} seed={visual.shotId} size={[W, H]} {...(DEPTH.has(ambience) ? { part: "near" as const } : {})} />}
       <SceneEffects spec={spec} p={p} durationSec={dur} seed={visual.shotId} layout={fxLayout} />
-      {/* 3D sahnede büyüteç ve makro yok (dilimin sınırı: hareketli kamerada 2D'deki yerleri tutmaz). */}
-      {inset && !w3 && <Callout {...inset} p={p} prefix={`${visual.shotId}-co-`} accent={readable(accent) ?? "#ffd84d"} paper={paper} />}
+      {/* 3D sahnede büyüteç kalır (göstergesi nesneyle kayar); makro yok (sahneyi büyüten 2D katmanlarıdır). */}
+      {inset && <Callout {...(w3 ? w3.inset(inset) : inset)} p={p} prefix={`${visual.shotId}-co-`} accent={readable(accent) ?? "#ffd84d"} paper={paper} />}
       {macroView && macroView.q > 0 && !w3 && <Macro {...macroView} prefix={`${visual.shotId}-mc-`} paper={paper} light={light} />}
       {/* Konuşma balonları kameranın dışında (yazı karede hep aynı boyda); konuşanın yüzünün yanında. */}
       {bubbles.length > 0 && (

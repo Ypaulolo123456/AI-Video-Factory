@@ -161,8 +161,8 @@ object is moved to the distance its size and floor line imply and lands where it
 someone types at faces them, so the hands rest on its keys), the room's drawing is projected onto a floor and a back
 wall, and every other object (counters, cabinets, machines, period furniture) stands in the scene as its own drawing. The camera moves in every shot (a slow orbit around the subject, a push-in, a slide or a
 crane), only as far as faces stay in frame and the room's drawing still fills it; name tags and speech bubbles follow
-the heads. Robots, mascots and animals keep their drawings and still move, talk and gesture. The magnifier inset and
-the macro close-up are not used in 3D.
+the heads, and the magnifier inset's pointer follows its object. Robots, mascots and animals keep their drawings and
+still move, talk and gesture. The macro close-up is not used in 3D.
 
 ## Joint limits and pre-render checks
 

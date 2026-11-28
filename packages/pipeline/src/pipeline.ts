@@ -1659,7 +1659,7 @@ export class EpisodePipeline {
       try {
         const out = look
           ? await this.agent(state, stage, filmCritic(items, { tall: timeline.height > timeline.width, palette: look.palette, subtitles: timeline.captions.length > 0 }, this.agentDeps))
-          : await this.agent(state, stage, sceneCritic(items, known, this.agentDeps, subtitles, style));
+          : await this.agent(state, stage, sceneCritic(items, known, this.agentDeps, subtitles, style, state.input.world === true));
         const asked = new Set(items.map((i) => i.shotId));
         for (const s of out.shots) {
           if (!asked.has(s.shotId)) continue;
