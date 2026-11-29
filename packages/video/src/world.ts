@@ -365,6 +365,8 @@ export const MOVE = {
   truck: 0.4,
   crane: 0.3,
   kinds: ["arc", "push", "arc", "truck", "crane"] as const,
+  /** İstenen hareket ve düz kareden yaklaşma tutmazsa aynı genlikle denenenler, sırayla. */
+  fallback: ["truck", "arc"] as const,
   /** Genlik yarıya inerek en çok bu kadar denenir; olmazsa kamera durur. */
   tries: 4,
   /**
@@ -489,20 +491,66 @@ export function facesHold(cam: StageCam, view: View, crop: Crop, faces: readonly
   return faces.every((face) => !face.every((p) => inside(base, p)) || face.every((p) => inside(view, p)));
 }
 
+/** Ayakta duranın bacağı: ayak tabanı ve baş tepesi (dünya m, kendi derinliğinde). */
+export interface Leg {
+  feet: Vec3;
+  top: Vec3;
+}
+
 /**
- * Çekimin kamera hareketi: türü ve yönü shotMove'dan (yönetmen ya da çekimin içeriği); iki uçta (k 0 ve 1, her iki kırpmayla) oda boyası
- * ve yüzler tutmalı. Tam genlik tutmazsa önce 2D kareden başlayan ileri yaklaşma denenir, sonra ikisi yarı genlikle;
+ * Ayakta duranın 2D eklem kuralı (Vector.tsx jointSafe, CROP): ayaklar kadrajda (alt kenara kare boyunun feet'i pay) ya da
+ * kesim en az uyluk ortasında (boyunun alttan thigh'ı); arası (bilek, baldır, diz) kesilmez.
+ */
+export const LEG = { feet: 0.01, thigh: 0.27 } as const;
+
+/**
+ * Taban kamerada eklem kuralına uyan her ayakta duran hareketli kamerada da uyuyor mu (yandan kadraj dışındakine bakılmaz).
+ * 29 Kas, Ay'a iniş bölümünün nihai incelemesi (s6-sh3): düz karede botları kadrajda olan Armstrong'u yaklaşan 3D kamera
+ * bileğinden kesti, "botlar alt kenarda kesik"; hareket yalnız yüzleri tutuyordu.
+ */
+export function legsHold(cam: StageCam, view: View, crop: Crop, legs: readonly Leg[]): boolean {
+  const base = baseView(cam);
+  const fine = (v: View, leg: Leg): boolean => {
+    const feet = project(cam, v, leg.feet);
+    const top = project(cam, v, leg.top);
+    if (!feet || !top) return false;
+    const [x, fy] = toScreen(crop, feet[0], feet[1]);
+    if (x < 0 || x > STAGE.width) return true;
+    const ty = toScreen(crop, top[0], top[1])[1];
+    return fy + LEG.feet * STAGE.height <= STAGE.height || fy - STAGE.height >= LEG.thigh * (fy - ty);
+  };
+  return legs.every((leg) => !fine(base, leg) || fine(view, leg));
+}
+
+/** Ayakta duranın bacağı: kutunun alt ortası ve tepesi, kendi derinliğinde. */
+export function legKeep(cam: StageCam, pl: PlacedLayer, d: number): Leg {
+  return { feet: unproject(cam, pl.x, pl.y, d), top: unproject(cam, pl.x, pl.y - pl.height, d) };
+}
+
+/**
+ * Çekimin kamera hareketi: türü ve yönü shotMove'dan (yönetmen ya da çekimin içeriği); iki uçta (k 0 ve 1, her iki kırpmayla) oda boyası,
+ * yüzler ve ayakta duranların eklem kuralı (legsHold) tutmalı. Tam genlik tutmazsa önce 2D kareden başlayan ileri yaklaşma denenir, sonra ikisi yarı genlikle;
  * hiçbiri tutmazsa kamera durur (2D'nin kendi zoom'u kalır). 28 Kas: 2452 çekimin 739'unda kamera duruyordu, geniş
  * çekimlerin 463'ünden 391'inde: oda boyası yalnız kareyi kaplar, her ortadan geçen hareket kenarını gösteriyordu.
  */
-export function moveFor(cam: StageCam, want: WantedMove, pivot: Vec3, crops: readonly [Crop, Crop], faces: readonly Keep[]): WorldMove {
+export function moveFor(cam: StageCam, want: WantedMove, pivot: Vec3, crops: readonly [Crop, Crop], faces: readonly Keep[], legs: readonly Leg[] = []): WorldMove {
   const { kind, sign } = want;
-  const holds = (move: WorldMove) => ([0, 1] as const).every((k) => roomHolds(cam, viewAt(cam, move, k), crops[k]) && facesHold(cam, viewAt(cam, move, k), crops[k], faces));
+  const holds = (move: WorldMove) =>
+    ([0, 1] as const).every((k) => {
+      const view = viewAt(cam, move, k);
+      return roomHolds(cam, view, crops[k]) && facesHold(cam, view, crops[k], faces) && legsHold(cam, view, crops[k], legs);
+    });
   for (let n = 0, f = 1; n < MOVE.tries; n++, f /= 2) {
     const chosen: WorldMove = { kind, amount: MOVE[kind] * sign * f, pivot };
     if (holds(chosen)) return chosen;
     const forward: WorldMove = { kind: "push", amount: MOVE.push * f, pivot, from: true };
     if (holds(forward)) return forward;
+    // Yaklaşma ve vinç ayakta duranı alttan kesiyorsa yana kayma (dikey kadrajı değiştirmez), sonra yörünge.
+    for (const alt of MOVE.fallback) {
+      if (alt === kind) continue;
+      const other: WorldMove = { kind: alt, amount: MOVE[alt] * sign * f, pivot };
+      if (holds(other)) return other;
+    }
   }
   return { kind: "none", amount: 0, pivot };
 }

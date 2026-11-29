@@ -4,6 +4,7 @@ Releases are cut with `pnpm release`. The Studio shows an update banner when a n
 
 ## Unreleased
 
+- In 3D scenes the moving camera no longer cuts a standing person at the ankles or shins when the flat frame showed their feet; when a push-in or crane would, the camera slides sideways or orbits instead.
 - Speech and thought bubbles keep clear of the object a person holds up, a floating object and the shot's key object.
 
 ## v0.7.7 (2026-11-28)

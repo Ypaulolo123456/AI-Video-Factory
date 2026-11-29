@@ -62,7 +62,7 @@ import { armBeats, BEAT, pulseAt, speechBeats, strokeAt } from "./beats.ts";
 import { CALLOUT, CALLOUT_SPOTS, calloutBlocked, calloutCost, calloutScale, calloutTarget, isFurniture, leaderTip, overlap, type Box } from "./callout.ts";
 import { Figure3D } from "./Figure3D.tsx";
 import { WorldRoom, WorldStage, type FigureState } from "./World3D.tsx";
-import { faceKeep, moveFor, shiftOf, shotMove, stageCam, toScreen, unproject, viewAt as worldView, WORLD, worldItems, worldLayers, type Crop, type Raster, type StageCam, type WorldBox, type WorldItem, type WorldLayer, type WorldMove } from "./world.ts";
+import { faceKeep, legKeep, moveFor, shiftOf, shotMove, stageCam, toScreen, unproject, viewAt as worldView, WORLD, worldItems, worldLayers, type Crop, type Raster, type StageCam, type WorldBox, type WorldItem, type WorldLayer, type WorldMove } from "./world.ts";
 import { mainColour } from "./world3d.ts";
 import { clapClosed, GESTURE_RHYTHM, penDown, typingTaps } from "./gesture-timing.ts";
 import { Globe3D } from "./Globe3D.tsx";
@@ -4011,6 +4011,7 @@ export function worldSetup(model: Pick<ShotModel, "spec" | "safe" | "placed" | "
   const hub = placed.find((pl) => pl.index === (subject ?? spec.key)) ?? near;
   const pivot = hub ? unproject(cam, hub.x, hub.y - hub.height / 2, layers.get(hub.index)!.d) : unproject(cam, W / 2, H / 2, cam.d0 * 1.5);
   const faces = people.map((pl) => faceKeep(cam, pl, layers.get(pl.index)!.d));
+  const legs = people.filter((pl) => !pl.sitting).map((pl) => legKeep(cam, pl, layers.get(pl.index)!.d));
   // Yürüyen kişinin yönü (ilk yürüyen): kamera onunla birlikte kayar.
   const walk = people
     .map((pl) => spec.layers[pl.index]!.anims.find((a) => (a.type === "walk" || a.type === "move") && a.toX !== undefined && a.toX !== spec.layers[pl.index]!.x))
@@ -4020,7 +4021,7 @@ export function worldSetup(model: Pick<ShotModel, "spec" | "safe" | "placed" | "
   const topic = subject ?? spec.key;
   const detail = topic !== undefined && safe[spec.layers[topic]?.asset ?? ""]?.kind === "prop";
   const want = shotMove({ move: spec.camera.move, zoom: [cam2.zoomFrom, cam2.zoomTo], people: people.length, walk, detail, shotId });
-  const move = moveFor(cam, want, pivot, [cropAt(cam2, 0, centre), cropAt(cam2, 1, centre)], faces);
+  const move = moveFor(cam, want, pivot, [cropAt(cam2, 0, centre), cropAt(cam2, 1, centre)], faces, legs);
   return { cam, layers, move };
 }
 

@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   baseView,
   facesHold,
+  legKeep,
+  legsHold,
   faceKeep,
   frustum,
   MOVE,
@@ -337,6 +339,35 @@ describe("kamera hareketi", () => {
       [unproject(cam, 960, 270.5, 1), unproject(cam, 960, 809.5, 1)],
     ];
     expect(moveFor(cam, CAMERA_MOVES.orbit_left, pivot, [close2, close2], edges)).toEqual({ kind: "none", amount: 0, pivot });
+  });
+
+  it("ayakta duranın eklem kuralı: ayakları kadrajda olanı yaklaşma bilekten kesmez, kamera yana kayar", () => {
+    // Ayakları odanın görülebilir sınırı içinde kalan bir kırpmanın alt kenarına yakın duran kişi.
+    const pl = { ...model([{ asset: "ann", x: 960, depth: 0.9 }]).placed[0]!, y: 1000 };
+    const d = cam.d0 / pl.scale;
+    const leg = legKeep(cam, pl, d);
+    close([...project(cam, baseView(cam), leg.feet)!.slice(0, 2)], [pl.x, pl.y], 6);
+    close([...project(cam, baseView(cam), leg.top)!.slice(0, 2)], [pl.x, pl.y - pl.height], 6);
+    // Ayakları alt kenara yakın: taban kamerada kural tutar, yaklaşma ayakları dışarı (bilek-baldır) iter.
+    const low = { x: 0, y: pl.y + 0.02 * STAGE.height - STAGE.height, scale: 1 };
+    expect(legsHold(cam, baseView(cam), low, [leg])).toBe(true);
+    const push: WorldMove = { kind: "push", amount: MOVE.push, pivot: leg.top };
+    expect(legsHold(cam, viewAt(cam, push, 1), low, [leg])).toBe(false);
+    // Yana kayma dikey kadrajı değiştirmez.
+    expect(legsHold(cam, viewAt(cam, { kind: "truck", amount: MOVE.truck, pivot }, 1), low, [leg])).toBe(true);
+    expect(moveFor(cam, CAMERA_MOVES.push_in, leg.top, [low, low], [], [leg])).toEqual({ kind: "truck", amount: MOVE.truck, pivot: leg.top });
+    // Bacaksız aynı istek yaklaşır.
+    expect(moveFor(cam, CAMERA_MOVES.push_in, leg.top, [low, low], []).kind).toBe("push");
+    // Taban kamerada zaten uyluktan kesik olan, uyluktan kesik kalırsa sorun değil; kural tutmuyorsa denetlenmez.
+    const thigh = { x: 0, y: pl.y - 0.4 * pl.height - STAGE.height, scale: 1 };
+    expect(legsHold(cam, viewAt(cam, push, 1), thigh, [leg])).toBe(true);
+    const shin = { x: 0, y: pl.y - 0.1 * pl.height - STAGE.height, scale: 1 };
+    expect(legsHold(cam, baseView(cam), shin, [leg])).toBe(true);
+    expect(legsHold(cam, viewAt(cam, push, 1), shin, [leg])).toBe(true);
+    // Yandan kadraj dışındaki kişiye bakılmaz; kameranın arkasına düşen ayak kesik sayılır.
+    const aside = { x: 1400, y: low.y, scale: 2 };
+    expect(legsHold(cam, viewAt(cam, push, 1), aside, [leg])).toBe(true);
+    expect(legsHold(cam, { pos: [0, cam.h, -20], yaw: 0 }, low, [leg])).toBe(false);
   });
 
   it("hareket anlatımdan: yönetmenin seçimi, yürüyenin yönü, yakın çekimde yaklaşma, iki kişide yörünge, kişisizde vinç", () => {
