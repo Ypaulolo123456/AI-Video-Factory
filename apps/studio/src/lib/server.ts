@@ -1,8 +1,9 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
+import { appendFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { LocalizedError, msg, type Msg } from "@ys/core/messages";
 import { createDb, DbCostLedger } from "@ys/db";
 import {
@@ -22,6 +23,7 @@ import { createStoreFromEnv, type AssetStore } from "@ys/storage";
 /** Monorepo kökü: stüdyo apps/studio içinden çalışır, veriler kökteki .data altındadır. */
 // Çalışma anında çözülen veri klasörü; derleyicinin tüm projeyi pakete izlemesini engeller.
 export const ROOT = resolve(/*turbopackIgnore: true*/ process.env.YS_ROOT ?? join(process.cwd(), "..", ".."));
+export const APP_ROOT = resolve(/*turbopackIgnore: true*/ process.env.YS_APP_ROOT ?? ROOT);
 
 /** Bölümün render klasörü (CLI'nin çalışma klasörü `.data/episodes`): video, Short, kareler, render önbelleği. */
 export const workDirOf = (episodeId: string) => join(ROOT, ".data", "episodes", episodeId);
@@ -46,7 +48,7 @@ function init(): Studio {
     return g.__ys;
   }
   const envFile = join(ROOT, ".env");
-  if (existsSync(envFile)) process.loadEnvFile(envFile);
+  if (!process.env.YS_PORTABLE && existsSync(envFile)) process.loadEnvFile(envFile);
   const store = createStoreFromEnv(process.env, join(ROOT, ".data", "assets"));
   // CLI ile aynı defter: LEDGER=db ise Postgres, değilse JSONL dosyası.
   const ledger: CostLedger =
@@ -114,7 +116,7 @@ export async function quotaOf(providerId: string): Promise<Quota | undefined> {
 export interface Job {
   episodeId: string;
   label: string;
-  status: "running" | "done" | "error";
+  status: "pending" | "running" | "done" | "error";
   startedAt: string;
   endedAt?: string;
   log: string[];
@@ -125,6 +127,15 @@ export type JobView = Omit<Job, "child">;
 
 const MAX_LOG = 400;
 
+interface PortableQueue {
+  submit(id: string, label: string, args: string[], launch: () => void, cancel: () => void, stop: () => void): void;
+  parked(id: string): { label: string; args?: string[] } | undefined;
+  finish(id: string, status: "done" | "error" | "interrupted"): void;
+  cancelPending(id: string): void;
+}
+
+const portableQueue = () => (globalThis as { __ysPortableQueue?: PortableQueue }).__ysPortableQueue;
+
 /**
  * Ağır işi (ajanlar, görsel/video üretimi, render) ayrı bir CLI sürecinde çalıştırır.
  * Stüdyo sunucusu hafif kalır; aynı komut ileride Trigger.dev task'ına taşınabilir.
@@ -132,50 +143,93 @@ const MAX_LOG = 400;
 export function startJob(episodeId: string, label: string, args: string[]): JobView {
   const { jobs } = init();
   const current = jobs.get(episodeId);
-  if (current?.status === "running") throw new LocalizedError(msg("api.jobRunning", { label: current.label }));
+  if (current?.status === "running" || current?.status === "pending") throw new LocalizedError(msg("api.jobRunning", { label: current.label }));
+  const queue = portableQueue();
+  const job: Job = { episodeId, label, status: queue ? "pending" : "running", startedAt: new Date().toISOString(), log: [] };
+  const launch = () => launchJob(job, args, queue);
+  if (queue) {
+    if (args[0] === "skills") throw new Error("Developer tools are installed separately from Portable Studio.");
+    queue.submit(episodeId, label, args, launch, () => {
+      job.status = "error";
+      job.endedAt = new Date().toISOString();
+    }, () => {
+      if (job.child?.connected) job.child.send({ type: "portable-stop" }, () => {});
+    });
+  } else {
+    launch();
+  }
+  jobs.set(episodeId, job);
+  return view(job);
+}
 
-  const tsx = join(ROOT, "node_modules", "tsx", "dist", "cli.mjs");
-  const child = spawn(process.execPath, [tsx, join(ROOT, "apps", "cli", "src", "index.ts"), ...args], {
+export function resumePending(episodeId: string): JobView | undefined {
+  const pending = portableQueue()?.parked(episodeId);
+  if (!pending?.args?.length || !["episode", "bank", "render-demo"].includes(pending.args[0] ?? "")) return;
+  return startJob(episodeId, pending.label, pending.args);
+}
+
+function launchJob(job: Job, args: string[], queue?: PortableQueue) {
+  const tsx = join(APP_ROOT, "node_modules", "tsx", "dist", "cli.mjs");
+  const cli = join(APP_ROOT, "apps", "cli", "src", "index.ts");
+  const child = spawn(process.execPath, queue ? ["--import", pathToFileURL(join(APP_ROOT, "node_modules", "tsx", "dist", "loader.mjs")).href, cli, ...args] : [tsx, cli, ...args], {
     cwd: ROOT,
     env: process.env,
     windowsHide: true,
     // Kendi süreç grubunda (Windows: kendi gizli konsolu): Stüdyo'yu durduran Ctrl+C işe ulaşmasın. 5 Kas: Stüdyo yeniden
     // derlenmek için iki kez durduruldu, ikisinde de render %10'da sessizce öldü; kilitler bırakılmadı, günlüğe satır düşmedi.
-    detached: true,
+    detached: !queue,
+    ...(queue ? { stdio: ["ignore", "pipe", "pipe", "ipc"] } as const : {}),
   });
-  const job: Job = { episodeId, label, status: "running", startedAt: new Date().toISOString(), log: [], child };
-  const push = (chunk: Buffer) => {
-    for (const line of chunk.toString("utf8").split(/\r?\n/)) {
-      if (!line.trim()) continue;
-      job.log.push(line);
-      if (job.log.length > MAX_LOG) job.log.splice(0, job.log.length - MAX_LOG);
+  job.status = "running";
+  job.child = child;
+  const secrets = queue ? ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "ELEVENLABS_API_KEY", "FAL_KEY"].map((key) => process.env[key]).filter(Boolean) as string[] : [];
+  let buffered = "";
+  const record = (line: string) => {
+    if (!line.trim()) return;
+    for (const secret of secrets) line = line.replaceAll(secret, "[REDACTED]");
+    if (queue) line = line.replace(/([?&](?:key|token|api_key|access_token)=)[^&\s]+/gi, "$1[REDACTED]");
+    job.log.push(line);
+    if (job.log.length > MAX_LOG) job.log.splice(0, job.log.length - MAX_LOG);
+    if (queue) {
+      const key = job.episodeId.replace(/[^a-z0-9_-]/gi, "_");
+      try { appendFileSync(join(ROOT, "logs", "worker-" + key + ".log"), line + "\n"); }
+      catch { /* O progresso permanece disponível na interface. */ }
     }
   };
-  child.stdout.on("data", push);
-  child.stderr.on("data", push);
+  const push = (chunk: Buffer) => {
+    if (!queue) return chunk.toString("utf8").split(/\r?\n/).forEach(record);
+    const lines = (buffered + chunk.toString("utf8")).split(/\r?\n/);
+    buffered = lines.pop() ?? "";
+    lines.forEach(record);
+  };
+  child.stdout?.on("data", push);
+  child.stderr?.on("data", push);
   // "exit": süreç bitince. "close" ise stdout'u devralan torun süreçler (Chrome) kapanana kadar gecikebiliyor ve iş
   // sonsuza dek "çalışıyor" görünüyordu (30 Eki).
   const finish = (code: number | null, signal?: NodeJS.Signals | null, failure?: string) => {
     if (job.status !== "running") return;
+    if (buffered) record(buffered);
     job.status = code === 0 ? "done" : "error";
     // Sessiz çöküşler (yerel modül, bellek) kayıtta hiçbir satır bırakmıyordu; çıkış kodu Windows'ta onaltılık okunur.
     if (code !== 0) job.log.push(failure ?? `Süreç çıkış kodu: ${code === null ? signal : `${code} (0x${(code >>> 0).toString(16).toUpperCase()})`}`);
     job.endedAt = new Date().toISOString();
     delete job.child;
+    queue?.finish(job.episodeId, job.status);
   };
   child.on("exit", finish);
   child.on("close", finish);
   // Süreç hiç başlatılamazsa (node ya da tsx yolu yok, izin, bellek) "exit" gelmez, "error" gelir. Dinleyicisi olmayan
   // "error" olayı yakalanmamış istisnadır: tek bir işin başlayamaması Stüdyo sunucusunu kapatırdı.
   child.on("error", (e: Error) => finish(null, null, `Süreç başlatılamadı: ${e.message}`));
-  jobs.set(episodeId, job);
-  return view(job);
 }
 
 export function cancelJob(episodeId: string): void {
   const job = init().jobs.get(episodeId);
+  if (job?.status === "pending") portableQueue()?.cancelPending(episodeId);
   if (job?.status === "running") {
-    job.child?.kill();
+    if (job.child?.connected && portableQueue()) {
+      job.child.send({ type: "portable-stop" }, () => {});
+    } else job.child?.kill();
     job.log.push("İptal edildi.");
   }
 }
@@ -188,6 +242,7 @@ const ZOMBIE_GRACE_MS = 60_000;
  */
 export async function episodeBusy(episodeId: string, state: { heartbeatAt?: string }, fileStatus: string): Promise<boolean> {
   const job = init().jobs.get(episodeId);
+  if (job?.status === "pending") return true;
   // Kesin bilgi: çalışma kilidi (CLI süreçleri dahil). Sahibi canlıysa "takıldı" görünse de iş sürüyor; ölmüşse
   // dosyadaki "sürüyor" bayattır (iptal, çökme).
   const locked = Boolean(await liveLock(init().store, episodeId));
@@ -204,6 +259,7 @@ export async function episodeBusy(episodeId: string, state: { heartbeatAt?: stri
     job.endedAt = new Date().toISOString();
     job.log.push("Süreç pipeline bittikten sonra kapanmadı; sonlandırıldı.");
     delete job.child;
+    portableQueue()?.finish(episodeId, "error");
     return false;
   }
   if (locked) return true;

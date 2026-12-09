@@ -345,6 +345,7 @@ export interface PipelineDeps {
   log?: (message: string) => void;
   /** Aynı anda kaç görsel/klip üretilsin. */
   concurrency?: number;
+  stopSignal?: AbortSignal;
   /** Kare denetimden geçmezse en fazla kaç kez yeniden çizilsin (varsayılan 1). */
   qaRedraws?: number;
   /** Optional media-analysis boundary; production defaults to the local FFmpeg audit. */
@@ -411,7 +412,6 @@ export class EpisodePipeline {
     };
   }
 
-  private stateKey = (id: string) => `episodes/${id}/state.json`;
 
   /** Yeni bölüm; bankadan karakter seçildiyse bölüm onların stiline geçer. */
   async create(input: EpisodeInput): Promise<EpisodeState> {
@@ -467,9 +467,7 @@ export class EpisodePipeline {
   }
 
   async load(id: string): Promise<EpisodeState> {
-    const state = await getJson<EpisodeState>(this.deps.store, this.stateKey(id));
-    if (!state) throw new LocalizedError(msg("err.episode.notFound", { id }));
-    return state;
+    return new EpisodeRepo(this.deps.store).load(id);
   }
 
   async save(state: EpisodeState): Promise<void> {
@@ -639,6 +637,11 @@ export class EpisodePipeline {
   }
 
   private async runLocked(id: string, opts: RunEpisodeOptions): Promise<EpisodeState> {
+    if (this.deps.stopSignal) {
+      const signal = opts.signal ? AbortSignal.any([this.deps.stopSignal, opts.signal]) : this.deps.stopSignal;
+      signal.throwIfAborted();
+      opts = { ...opts, signal };
+    }
     const state = await this.load(id);
     ({ models: this.models, acp: this.acp } = await loadAgentSettings(this.deps.store));
     const chosen = Object.entries(this.models);
@@ -3258,6 +3261,7 @@ export class EpisodePipeline {
           this.log(msg("log.clip.done", { shot: shot.id, provider: res.providerId }));
         } catch (e) {
           // Klip üretilemezse çekim hareketlendirilmiş resim olarak kalır; bölüm durmaz.
+          if (opts.signal?.aborted) throw e;
           this.log(msg("log.clip.skipped", { shot: shot.id, error: errorText(e) }));
         }
       });
@@ -3274,7 +3278,7 @@ export class EpisodePipeline {
       this.log(msg("log.timeline.done", { min: (sec / 60).toFixed(1), visuals: state.timeline.visuals.length }));
     },
 
-    render: async (state) => {
+    render: async (state, opts) => {
       const timeline = state.timeline;
       if (!timeline) throw new LocalizedError(msg("err.missing", { what: "timeline" }));
       const dir = resolve(this.deps.workDir, state.id);
@@ -3311,6 +3315,7 @@ export class EpisodePipeline {
         timeline: onScreen(state, timeline),
         publicDir,
         outputPath,
+        ...(opts.signal ? { signal: opts.signal } : {}),
         onProgress: (p) => {
           const pct = Math.floor(p * 10) * 10;
           if (pct === lastPct) return;

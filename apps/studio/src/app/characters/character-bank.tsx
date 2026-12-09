@@ -7,7 +7,7 @@ import { useI18n } from "../locale-provider";
 
 /** Bankanın iş durumu (API'nin JobView'ının istemcinin kullandığı kısmı). */
 export interface BankJob {
-  status: "running" | "done" | "error";
+  status: "pending" | "running" | "done" | "error";
   log: string[];
 }
 
@@ -19,7 +19,7 @@ export function CharacterBank({ initial, series, initialJob }: { initial: Librar
   const [job, setJob] = useState<BankJob | null>(initialJob);
   const [error, setError] = useState<string>();
   const [filter, setFilter] = useState("");
-  const running = job?.status === "running";
+  const running = job?.status === "running" || job?.status === "pending";
 
   const reload = async () => {
     const res = await fetch("/api/characters");
@@ -120,7 +120,7 @@ export function CharacterBank({ initial, series, initialJob }: { initial: Librar
         </div>
         {job && (
           <div className={`text-sm ${job.status === "error" ? "text-bad" : job.status === "done" ? "text-ok" : "text-muted"}`} role="status">
-            {t(job.status === "running" ? "bank.job.running" : job.status === "done" ? "bank.job.done" : "bank.job.error")}
+            {t(running ? "bank.job.running" : job.status === "done" ? "bank.job.done" : "bank.job.error")}
             {job.status !== "done" && job.log.length > 0 && <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap text-xs">{job.log.slice(-6).join("\n")}</pre>}
           </div>
         )}

@@ -7,7 +7,7 @@ import { useI18n } from "../locale-provider";
 
 /** Kurulum işinin durumu (API'nin JobView'ının istemcinin kullandığı kısmı). */
 export interface DevToolsJob {
-  status: "running" | "done" | "error";
+  status: "pending" | "running" | "done" | "error";
   log: string[];
 }
 
@@ -17,7 +17,7 @@ export function DevToolsPanel({ tools, initial, initialJob }: { tools: readonly 
   const [status, setStatus] = useState(initial);
   const [job, setJob] = useState<DevToolsJob | null>(initialJob);
   const [error, setError] = useState<string>();
-  const running = job?.status === "running";
+  const running = job?.status === "running" || job?.status === "pending";
 
   const reload = async () => {
     const res = await fetch("/api/dev-tools");
@@ -54,7 +54,7 @@ export function DevToolsPanel({ tools, initial, initialJob }: { tools: readonly 
         </button>
         {job && (
           <span className={`text-sm ${job.status === "error" ? "text-bad" : job.status === "done" ? "text-ok" : "text-muted"}`} role="status">
-            {t(job.status === "running" ? "devTools.job.running" : job.status === "done" ? "devTools.job.done" : "devTools.job.error")}
+            {t(running ? "devTools.job.running" : job.status === "done" ? "devTools.job.done" : "devTools.job.error")}
           </span>
         )}
       </div>

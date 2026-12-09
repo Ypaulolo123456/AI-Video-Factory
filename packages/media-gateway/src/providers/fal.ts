@@ -88,6 +88,7 @@ export class FalAdapter implements ProviderAdapter {
       signal: ctx.signal,
     });
     ctx.onProgress?.(`kuyrukta (${submit.request_id})`);
+    await ctx.onSubmitted?.(submit.request_id);
 
     // Gönderildi: bundan sonraki hata ücretlendirilmiş bir işin hatasıdır.
     return afterSubmit(submit.request_id, async () => {

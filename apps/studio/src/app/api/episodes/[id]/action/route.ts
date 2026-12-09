@@ -189,9 +189,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       case "set-short":
         await episodes.update(id, (s) => setShort(s, action.enabled === true));
         break;
-      case "resume":
-        startJob(id, "job.resume", ["episode", "run", id]);
+      case "resume": {
+        const state = await episodes.load(id);
+        startJob(id, "job.resume", ["episode", "run", id, ...(state.done.script === "demo" && state.done.keyframes === "demo" ? ["--until", "render"] : [])]);
         break;
+      }
       case "use-archive":
       case "remove-archive": {
         const release = await acquireLock(store(), id);

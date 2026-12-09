@@ -20,7 +20,7 @@ export async function typographyFile(file: string): Promise<Uint8Array | null> {
   const id = FILES.get(file);
   if (!id) return null;
   try {
-    return new Uint8Array(await readFile(join(ROOT, "packages", "video", "node_modules", "@fontsource", id, "files", file.slice("typography/".length))));
+    return new Uint8Array(await readFile(join(process.env.YS_APP_ROOT ?? ROOT, ...(process.env.YS_PORTABLE ? [] : ["packages", "video"]), "node_modules", "@fontsource", id, "files", file.slice("typography/".length))));
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw e;

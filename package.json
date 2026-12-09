@@ -27,6 +27,7 @@
     "studio": "pnpm --filter @ys/studio dev",
     "studio:build": "pnpm --filter @ys/studio build",
     "studio:start": "pnpm --filter @ys/studio start",
+    "portable:build": "node scripts/build-portable.mjs",
     "release": "tsx scripts/release.ts",
     "bench": "tsx packages/pipeline/scripts/bench.ts",
     "test": "vitest run",
@@ -38,6 +39,9 @@
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down"
   },
+  "dependencies": {
+    "tsx": "4.23.15"
+  },
   "devDependencies": {
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
@@ -45,7 +49,6 @@
     "@vitest/coverage-v8": "5.0.5",
     "drizzle-kit": "0.31.11",
     "happy-dom": "21.0.4",
-    "tsx": "4.23.15",
     "typescript": "7.0.2",
     "vitest": "5.0.5"
   }

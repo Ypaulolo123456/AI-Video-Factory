@@ -3,6 +3,7 @@ import { errorText, formatUsd, LocalizedError, msg, type Micros, type Msg, type 
 import { getJson, putJson, type AssetStore } from "@ys/storage";
 import type { CostLedger } from "./ledger.ts";
 import { billing } from "./pricing.ts";
+import { beginPortableRequest } from "./portable-requests.ts";
 import { HealthTracker, rankProviders, type RankedProvider, type RoutePolicy } from "./router.ts";
 import { ContentRejectedError, SubmittedJobError, type GenerationRequest, type ProviderAdapter, type Quota } from "./types.ts";
 
@@ -239,22 +240,34 @@ export class MediaGateway {
 
       const startedAt = Date.now();
       let result: Awaited<ReturnType<typeof adapter.generate>>;
+      const journal = await beginPortableRequest(store, requestHash, adapter.id, run, adapter.local ?? false).catch((error) => {
+        release();
+        throw error;
+      });
       try {
         this.log(`üretiliyor: ${adapter.id} ~${formatUsd(estimateMicros)}`);
         result = await adapter.generate(req, {
           fetch: this.fetchFn,
           signal: run.signal,
           onProgress: (m) => this.log(`${adapter.id}: ${m}`),
+          ...(journal ? { onSubmitted: journal.submitted } : {}),
         });
         if (result.files.length === 0) throw new LocalizedError(msg("gw.noFiles"));
         this.health.recordSuccess(adapter.id);
       } catch (error) {
+        if (journal && !(error instanceof SubmittedJobError)) {
+          if (!journal.rejected(error)) {
+            release();
+            throw new Error("Provider outcome is uncertain. Review the request in Portable System before retrying.");
+          }
+          await journal.resolve().catch((failure) => { release(); throw failure; });
+        }
         // İş kabul edildikten sonra düştü: sağlayıcı büyük olasılıkla ücretlendirdi. Tahmin deftere yazılır (tavan doğru
         // kalsın) ve başka sağlayıcıya geçilmez (aynı varlık ikinci kez ödenmesin); hata yukarı çıkar. Rezervasyon
         // ancak defter kaydından sonra bırakılır.
         if (error instanceof SubmittedJobError) {
           this.health.recordFailure(adapter.id);
-          const message = error.message;
+          const message = journal ? "Provider accepted the request; review the outcome in Portable System." : error.message;
           this.log(`hata (ücretlendirilmiş olabilir): ${adapter.id}: ${message}`);
           try {
             await this.budgetTurn(episode, async () => {
@@ -276,7 +289,7 @@ export class MediaGateway {
           } finally {
             release();
           }
-          throw error;
+          throw journal ? new Error(message) : error;
         }
         // Çıktı filtreye takıldı ama üretim ücretlendi (ör. fal NSFW → siyah görsel): tahmin deftere yazılır, rezervasyon
         // kayıtla aynı sırada bırakılır; yine de başka sağlayıcı denenir (içerik reddi sağlayıcı arızası değil).
@@ -288,9 +301,9 @@ export class MediaGateway {
         if (!billed) release();
         // İçerik reddi sağlayıcı arızası değildir; sayılırsa birkaç ret tüm sağlayıcıyı kapatır (30 Eki).
         if (!(error instanceof ContentRejectedError)) this.health.recordFailure(adapter.id);
-        const message = error instanceof Error ? error.message : String(error);
+        const message = journal ? "Provider rejected the request." : error instanceof Error ? error.message : String(error);
         this.log(`hata${billed ? " (ücretlendi)" : ""}: ${adapter.id}: ${message}`);
-        failures.push({ providerId: adapter.id, error });
+        failures.push({ providerId: adapter.id, error: journal ? new Error(message) : error });
         // Başarısız deneme de kayda geçer: hangi sağlayıcı ne kadar süre sonra neden düştü görünsün.
         const record = () =>
           ledger.record({
@@ -354,6 +367,7 @@ export class MediaGateway {
         const entry: CacheEntry = { providerId: adapter.id, files, words: result.words };
         manifest.entries[adapter.id] = entry;
         await putJson(store, manifestKey, manifest);
+        await journal?.resolve();
         return { requestHash, ...entry, costMicros: estimateMicros, cacheHit: false };
       } finally {
         release();

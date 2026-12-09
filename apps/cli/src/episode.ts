@@ -393,7 +393,7 @@ export async function renderDemo(pipeline: EpisodePipeline, store: AssetStore): 
     } satisfies Partial<EpisodeState>);
     // Kadro/konsept boş ve onaylı: API'siz demo hiçbir ajan ya da görsel çağrısı yapmadan render'a gider.
     Object.assign(state, { cast: { characters: [], locations: [] }, concept: { candidates: {}, selected: {} } });
-    state.approvals = { script: "demo", concept: "demo" };
+    state.approvals = { script: "demo", concept: "demo", preview: "demo" };
     for (const st of ["style", "story", "script", "cast", "concept", "voice", "shots", "keyframes", "clips"] as const) state.done[st] = "demo";
     await pipeline.save(state);
 

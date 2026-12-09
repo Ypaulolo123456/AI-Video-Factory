@@ -83,6 +83,7 @@ export interface GenerateContext {
   fetch: typeof fetch;
   signal?: AbortSignal;
   onProgress?: (message: string) => void;
+  onSubmitted?: (id: string) => Promise<void>;
 }
 
 /** Fiyatın nereden alındığı; stüdyonun fiyat kataloğunda gösterilir. */

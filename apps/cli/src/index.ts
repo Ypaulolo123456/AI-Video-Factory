@@ -26,6 +26,17 @@ import { skillsCommand } from "./skills.ts";
 const LEDGER_FILE = ".data/ledger.jsonl";
 const WORK_DIR = ".data/episodes";
 
+const portableStop = process.env.YS_PORTABLE && process.send ? new AbortController() : undefined;
+if (portableStop) {
+  process.on("message", (message: unknown) => {
+    if (typeof message === "object" && message && "type" in message && message.type === "portable-stop") {
+      portableStop.abort(new Error("Portable Studio requested a checkpoint."));
+    }
+  });
+  process.channel?.unref();
+}
+const portableOptions = portableStop ? { stopSignal: portableStop.signal, concurrency: Number(process.env.YS_GENERATION_PARALLELISM) || 1 } : {};
+
 const HELP = `AI Video Factory CLI
 
 Kullanım: pnpm ys <komut> [seçenekler]
@@ -116,7 +127,7 @@ function createLedger(): CostLedger {
 }
 
 async function main(): Promise<void> {
-  if (existsSync(".env")) process.loadEnvFile(".env");
+  if (!process.env.YS_PORTABLE && existsSync(".env")) process.loadEnvFile(".env");
 
   const { positionals, values } = parseArgs({
     allowPositionals: true,
@@ -233,7 +244,7 @@ async function main(): Promise<void> {
     const store = createStoreFromEnv(process.env);
     const log = (m: string) => console.error(m);
     const gateway = new MediaGateway({ providers, store, ledger, log: (m) => log(`  · ${m}`) });
-    const pipeline = new EpisodePipeline({ gateway, store, ledger, workDir: WORK_DIR, log, agentDeps: { log } });
+    const pipeline = new EpisodePipeline({ gateway, store, ledger, workDir: WORK_DIR, log, agentDeps: { log }, ...portableOptions });
     return samplesCommand({ pipeline, print: (l) => console.log(l) }, positionals.slice(2));
   }
 
@@ -313,7 +324,7 @@ async function main(): Promise<void> {
     const store = createStoreFromEnv(process.env);
     const log = (m: string) => console.error(m);
     const gateway = new MediaGateway({ providers, store, ledger, log: (m) => log(`  · ${m}`) });
-    const pipeline = new EpisodePipeline({ gateway, store, ledger, workDir: WORK_DIR, log, agentDeps: { log } });
+    const pipeline = new EpisodePipeline({ gateway, store, ledger, workDir: WORK_DIR, log, agentDeps: { log }, ...portableOptions });
     return bankCommand({ pipeline, store, print: (l) => console.log(l) }, positionals[1], positionals[2], values);
   }
 
@@ -321,7 +332,7 @@ async function main(): Promise<void> {
     const store = createStoreFromEnv(process.env);
     const log = (m: string) => console.error(m);
     const gateway = new MediaGateway({ providers, store, ledger, log: (m) => log(`  · ${m}`) });
-    const pipeline = new EpisodePipeline({ gateway, store, ledger, workDir: WORK_DIR, log, agentDeps: { log } });
+    const pipeline = new EpisodePipeline({ gateway, store, ledger, workDir: WORK_DIR, log, agentDeps: { log }, ...portableOptions });
     if (command === "render-demo") return renderDemo(pipeline, store);
     return episodeCommand(pipeline, positionals[1], positionals[2], {
       ...values,
