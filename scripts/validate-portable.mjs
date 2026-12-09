@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
+import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
 const distribution = resolve(process.argv[2] ?? "dist/portable/AI Video Factory");
@@ -14,6 +15,7 @@ const moved = join(evidence, "SSD portátil São João #1");
 const system = join(process.env.SystemRoot, "System32");
 const report = [];
 let application;
+let driveAlias;
 
 const record = (check, details) => {
   report.push({ check, ...details });
@@ -208,13 +210,21 @@ try {
   record("F · Escape, Cancel, Save and exit", { clean: true, ownedProcessesRemaining: 0 });
 
   await copyFolder(original, moved);
-  application = await start(moved);
+  for (const letter of ["P:", "Q:", "R:", "S:", "T:", "U:"]) {
+    if (existsSync(letter + "\\")) continue;
+    try {
+      execFileSync(join(system, "subst.exe"), [letter, evidence], { windowsHide: true });
+      driveAlias = letter;
+      break;
+    } catch { /* An unavailable drive does not block the directory relocation. */ }
+  }
+  application = await start(driveAlias ? join(driveAlias + "\\", basename(moved)) : moved);
   target = await studio(application);
   const relocated = await status(target);
   const videoStatus = await evaluate(target, `fetch('/api/episodes/${done.id}/video', { headers: {range:'bytes=0-1023'} }).then(response=>response.status)`);
   assert([200, 206].includes(videoStatus));
   assert.equal((await episode(moved)).done.render, done.done.render);
-  record("B/D · persisted video opened from relocated path", { root: relocated.root, port: relocated.port, videoStatus });
+  record("B/D · persisted video opened from relocated path", { root: relocated.root, alternateDrive: driveAlias, port: relocated.port, videoStatus });
   await saveAndClose(application, false);
   await until("relocated processes closed", () => !workers(moved), 20000, 1000);
 } catch (error) {
@@ -222,5 +232,9 @@ try {
   if (application?.child.exitCode === null) application.child.kill();
   process.exitCode = 1;
 } finally {
+  if (driveAlias) {
+    try { execFileSync(join(system, "subst.exe"), [driveAlias, "/D"], { windowsHide: true }); }
+    catch (error) { record("Drive cleanup pending", { driveAlias, message: error.message }); }
+  }
   await writeFile(join(evidence, "report.json"), JSON.stringify(report, null, 2));
 }
