@@ -1,0 +1,12 @@
+:root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #101114; color: #f4f4f5; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; }
+main { width: min(34rem, 90vw); }
+h1 { font-size: 1.35rem; font-weight: 650; }
+h1::before { content: ""; display: inline-block; width: .72rem; height: .72rem; border-radius: 50%; margin-right: .55rem; background: #b0ed7b; }
+p { min-height: 3rem; color: #b2b5bf; }
+.dialog { padding: 1rem 0; }
+.dialog h2 { font-size: 1.2rem; font-weight: 650; }
+.dialog p { white-space: pre-line; overflow-wrap: anywhere; }
+.dialog footer { display: flex; gap: .7rem; justify-content: flex-end; }
+.dialog button { background: #26282d; color: #f4f4f5; border: 1px solid #464951; padding: .55rem .9rem; border-radius: 7px; font: inherit; }
+.dialog button.primary { border-color: #b0ed7b; }

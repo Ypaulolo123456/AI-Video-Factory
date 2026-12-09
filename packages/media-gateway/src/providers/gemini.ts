@@ -315,6 +315,7 @@ export class VeoAdapter implements ProviderAdapter {
       signal: ctx.signal,
     });
     ctx.onProgress?.(`işlem başladı (${op.name})`);
+    await ctx.onSubmitted?.(op.name);
 
     // Gönderildi: bundan sonraki hata ücretlendirilmiş bir işin hatasıdır.
     return afterSubmit(op.name, async () => {

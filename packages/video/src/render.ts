@@ -21,6 +21,7 @@ export interface RenderOptions {
   /** Timeline'daki göreli varlık yollarının (staticFile) çözüleceği klasör. */
   publicDir: string;
   outputPath: string;
+  signal?: AbortSignal;
   onProgress?: (fraction: number) => void;
   /** Başka bir süreç render ederken sıra beklenmeye başlanınca bir kez çağrılır. */
   onWait?: (holderPid: number) => void;
@@ -131,7 +132,11 @@ export const isTransientRenderFailure = (e: unknown) =>
 export const isMemoryFailure = (e: unknown) => e instanceof Error && /ran out of memory|out of memory|Could not take a screenshot/i.test(e.message);
 
 /** Varsayılan paralel sekme sayısı: çekirdeklerin yarısı, en çok MAX_DEFAULT_CONCURRENCY. */
-const defaultConcurrency = () => Math.max(1, Math.min(MAX_DEFAULT_CONCURRENCY, Math.floor(availableParallelism() / 2)));
+const portableLimit = (name: string, fallback: number) => {
+  const value = Number(process.env[name]);
+  return process.env.YS_PORTABLE && Number.isSafeInteger(value) && value > 0 ? value : fallback;
+};
+const defaultConcurrency = () => portableLimit("YS_RENDER_CONCURRENCY", Math.max(1, Math.min(MAX_DEFAULT_CONCURRENCY, Math.floor(availableParallelism() / 2))));
 
 /**
  * Remotion geçici klasörlerini os.tmpdir() altında açar; Windows'ta sistem Temp'i dışarıdan temizlenebiliyor. Render
@@ -229,6 +234,7 @@ export async function renderEpisode(opts: RenderOptions): Promise<string> {
   if (opts.frameRange && (opts.frameRange.some((f) => !Number.isSafeInteger(f)) || opts.frameRange[0] < 0 || opts.frameRange[1] < opts.frameRange[0] || opts.frameRange[1] >= opts.timeline.durationInFrames)) throw new Error("Invalid render frame range");
   const tempDir = join(dirname(resolve(opts.outputPath)), ".render-tmp");
   return withRenderLock(async () => {
+    opts.signal?.throwIfAborted();
     await stageTypography(opts.timeline.typography, opts.publicDir);
     let gl = renderGl();
     let concurrency = opts.concurrency;
@@ -236,6 +242,7 @@ export async function renderEpisode(opts: RenderOptions): Promise<string> {
       try {
         return await withTempDir(tempDir, () => renderOnce({ ...opts, concurrency }, gl));
       } catch (e) {
+        opts.signal?.throwIfAborted();
         if (attempt >= 1) throw withBrowserHint(e);
         if (isMemoryFailure(e)) concurrency = Math.max(1, Math.floor((concurrency ?? defaultConcurrency()) / 2));
         else if (gl !== SOFTWARE_GL && isGpuFailure(e)) gl = SOFTWARE_GL;
@@ -263,10 +270,10 @@ async function renderOnce(opts: RenderOptions, gl: OpenGlRenderer): Promise<stri
       serveUrl, composition, inputProps, chromiumOptions, ...launch(), codec: "h264",
       frameRange: opts.frameRange, outputLocation: temporary, cancelSignal,
       concurrency: opts.concurrency ?? defaultConcurrency(), timeoutInMilliseconds: BROWSER_TIMEOUT_MS,
-      offthreadVideoCacheSizeInBytes: opts.videoCacheBytes ?? DEFAULT_VIDEO_CACHE_BYTES,
+      offthreadVideoCacheSizeInBytes: opts.videoCacheBytes ?? portableLimit("YS_VIDEO_CACHE_BYTES", DEFAULT_VIDEO_CACHE_BYTES),
       ffmpegOverride: videoEncoding([]),
       onProgress: ({ progress }) => { tick(); opts.onProgress?.(progress); },
-    }));
+    }), opts.signal);
     await rename(temporary, opts.outputPath);
     return opts.outputPath;
   }
@@ -296,7 +303,7 @@ async function renderOnce(opts: RenderOptions, gl: OpenGlRenderer): Promise<stri
       puppeteerInstance: browser,
       concurrency: opts.concurrency ?? defaultConcurrency(),
       timeoutInMilliseconds: BROWSER_TIMEOUT_MS,
-      offthreadVideoCacheSizeInBytes: opts.videoCacheBytes ?? DEFAULT_VIDEO_CACHE_BYTES,
+      offthreadVideoCacheSizeInBytes: opts.videoCacheBytes ?? portableLimit("YS_VIDEO_CACHE_BYTES", DEFAULT_VIDEO_CACHE_BYTES),
     };
     // Sessiz görüntü [from, to); cuts: göreli karelerde zorlanacak anahtar kareler (bölmek için).
     const video = (from: number, to: number, outputLocation: string, cuts: number[] = []) =>
@@ -312,7 +319,7 @@ async function renderOnce(opts: RenderOptions, gl: OpenGlRenderer): Promise<stri
           ffmpegOverride: videoEncoding(cuts),
           onProgress: ({ progress }) => (tick(), report(progress * (to - from))),
         }),
-      );
+      opts.signal);
     try {
       // Önbellekte olmayan ardışık parçalar tek render'da (parça başına sekme açma ve paket yükleme ~20 sn sürüyordu:
       // 9 ayrı parça tek render'ın 1,8 katıydı), sınırlarında anahtar kareyle; sonra yeniden kodlanmadan bölünür.
@@ -340,6 +347,7 @@ async function renderOnce(opts: RenderOptions, gl: OpenGlRenderer): Promise<stri
         const sound = await selectComposition({ serveUrl, id: "EpisodeAudio", inputProps, chromiumOptions, puppeteerInstance: browser });
         await watched(opts.stallMs, (cancelSignal, tick) =>
           renderMedia({ ...common, composition: sound, codec: "wav", enforceAudioTrack: true, outputLocation: tmp, cancelSignal, onProgress: ({ progress }) => (tick(), report(progress * frames)) }),
+          opts.signal,
         );
         await rename(tmp, audio);
         done += frames;
@@ -385,7 +393,7 @@ function videoEncoding(cuts: number[]) {
     const args = cuts.length ? keyframesAt(cuts)(command) : command.args;
     const y = args.lastIndexOf("-y");
     if (command.type !== "pre-stitcher" || !args.includes("libx264") || y < 0) return args;
-    return [...args.slice(0, y), "-threads", String(MAX_ENCODER_THREADS), ...args.slice(y)];
+    return [...args.slice(0, y), "-threads", String(portableLimit("YS_ENCODER_THREADS", MAX_ENCODER_THREADS)), ...args.slice(y)];
   };
 }
 
@@ -416,9 +424,11 @@ export async function split(file: string, counts: number[], outs: string[]): Pro
  * Render ilerlemesini bekler: ilerleme stallMs boyunca durursa render iptal edilir, hata "render stalled" olarak geçici
  * sayılır ve baştan alınır (önbellekteki parçalar korunur).
  */
-async function watched<R>(stallMs: number | undefined, run: (cancelSignal: CancelSignal, tick: () => void) => Promise<R>): Promise<R> {
+async function watched<R>(stallMs: number | undefined, run: (cancelSignal: CancelSignal, tick: () => void) => Promise<R>, signal?: AbortSignal): Promise<R> {
+  signal?.throwIfAborted();
   const limit = stallMs ?? STALL_MS;
   const { cancelSignal, cancel } = makeCancelSignal();
+  signal?.addEventListener("abort", cancel, { once: true });
   let last = Date.now();
   let stalled = false;
   const watch = setInterval(() => {
@@ -433,6 +443,7 @@ async function watched<R>(stallMs: number | undefined, run: (cancelSignal: Cance
     throw e;
   } finally {
     clearInterval(watch);
+    signal?.removeEventListener("abort", cancel);
   }
 }
 

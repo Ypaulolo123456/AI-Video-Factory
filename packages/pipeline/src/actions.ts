@@ -7,6 +7,7 @@ import { acquireLock } from "./lock.ts";
 import { readEpisodeSummary, saveEpisodeSnapshot, type SummaryList } from "./summaries.ts";
 import { GATES, motionModeOf, STAGES, type EpisodeInput, type EpisodeState, type Gate, type MotionMode } from "./state.ts";
 import { normalizePlan, planScript, readPlanEdit } from "./footage.ts";
+import { portableExports } from "./portable-exports.ts";
 
 /*
  * İnsan kararları: onay, seçim, düzenleme. Ağır bağımlılık (Remotion, Agent SDK) içermez;
@@ -38,11 +39,11 @@ export class EpisodeRepo {
   async load(id: string): Promise<EpisodeState> {
     const state = await getJson<EpisodeState>(this.store, stateKey(id));
     if (!state) throw new LocalizedError(msg("err.episode.notFound", { id }));
-    return state;
+    return portableExports(state, false);
   }
 
   async save(state: EpisodeState): Promise<void> {
-    await saveEpisodeSnapshot(this.store, state);
+    await saveEpisodeSnapshot(this.store, portableExports(state, true));
   }
 
   async summary(id: string) { return (await readEpisodeSummary(this.store, id)).summary; }
@@ -77,8 +78,10 @@ export class EpisodeRepo {
       const batch = await Promise.all(keys.slice(i, i + 4).map(async (k) => {
         // Okunamayan (bozuk) tek durum dosyası tüm listeyi düşürmesin.
         const state = await getJson<EpisodeState>(this.store, k).catch(() => null);
-        if (!state || options.includeTimeline !== false) return state;
-        const { timeline: _timeline, ...summary } = state;
+        if (!state) return null;
+        const resolved = portableExports(state, false);
+        if (options.includeTimeline !== false) return resolved;
+        const { timeline: _timeline, ...summary } = resolved;
         return summary;
       }));
       states.push(...batch);

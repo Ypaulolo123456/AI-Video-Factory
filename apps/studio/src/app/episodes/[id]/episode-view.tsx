@@ -155,7 +155,7 @@ export function EpisodeView({ id }: { id: string }) {
   ) : null;
   if (!data) return connection ?? <p className="text-muted">{t("common.loading")}</p>;
   const { state, status } = data;
-  const busy = pending || status.status === "running" || data.job?.status === "running";
+  const busy = pending || status.status === "running" || data.job?.status === "running" || data.job?.status === "pending";
   const tabs = tabsOf(state);
   // Sekme seçilmediyse (ya da bu bölümde yoksa: footage'da konsept) bölümün durumuna göre en anlamlı olanı aç.
   const active: Tab =

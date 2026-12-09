@@ -12,7 +12,7 @@ export interface EpisodeStatusResponse {
 
 export interface JobView {
   label: string;
-  status: "running" | "done" | "error";
+  status: "pending" | "running" | "done" | "error";
   log: string[];
   startedAt: string;
   endedAt?: string;

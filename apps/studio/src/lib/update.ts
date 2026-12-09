@@ -19,7 +19,7 @@ const g = globalThis as unknown as { __ysUpdate?: { at: number; ttl: number; lat
 /** Çalışan sürüm: kök package.json (release betiği artırır). */
 export function currentVersion(): string {
   try {
-    return (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version?: string }).version ?? "0.0.0";
+    return (JSON.parse(readFileSync(join(process.env.YS_APP_ROOT ?? ROOT, "package.json"), "utf8")) as { version?: string }).version ?? "0.0.0";
   } catch {
     return "0.0.0";
   }

@@ -1,5 +1,5 @@
 import { mkdir, open, readdir, readFile, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
-import type { BigIntStats } from "node:fs";
+import { lstatSync, type BigIntStats } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import {
   CreateBucketCommand,
@@ -73,6 +73,17 @@ export class FsAssetStore implements AssetStore {
     if (normalized === internal || normalized.startsWith(`${internal}-`)) throw new Error(`Geçersiz anahtar: ${key}`);
     // Ayraçla karşılaştırılır: ".data/assets-x" gibi kardeş klasör de "root ile başlıyor" sayılmasın.
     if (!p.startsWith(this.root + sep)) throw new Error(`Geçersiz anahtar: ${key}`);
+    if (process.env.YS_PORTABLE === "1") {
+      if (key.split("/").some((part) => !part || part === "." || part === ".." ||
+        /[\\:\x00-\x1f<>|"*?]|[. ]$/.test(part) || /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(part))) {
+        throw new Error("Invalid portable storage key.");
+      }
+      for (let target = p; ; target = dirname(target)) {
+        const info = lstatSync(target, { throwIfNoEntry: false });
+        if (info?.isSymbolicLink()) throw new Error("Links are not allowed in portable storage.");
+        if (target === this.root) break;
+      }
+    }
     return p;
   }
 
@@ -90,7 +101,7 @@ export class FsAssetStore implements AssetStore {
     // Geçici dosyaya yazıp yeniden adlandırma: okuyan (Stüdyo yoklaması) yarım JSON görmesin, yazarken öldürülen süreç
     // dosyayı kesik bırakmasın.
     const tmp = `${p}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-    await writeFile(tmp, bytes);
+    await writeFile(tmp, bytes, process.env.YS_PORTABLE === "1" ? { flush: true, flag: "wx" } : undefined);
     // Açık tanıtıcı yol değiştirilse de kendi dosyamızı gösterir; sonraki yazarın stat'ı alınmaz.
     const handle = track ? await open(tmp, "r") : undefined;
     try {

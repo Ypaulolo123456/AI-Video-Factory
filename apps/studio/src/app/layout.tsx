@@ -26,7 +26,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <span className="text-xs font-normal text-muted">v{update.current}</span>
               </Link>
               <div className="flex flex-wrap items-center justify-end gap-3">
-                <NavMenu />
+                <NavMenu portable={process.env.YS_PORTABLE === "1"} />
                 <LanguageSwitch />
               </div>
             </div>
