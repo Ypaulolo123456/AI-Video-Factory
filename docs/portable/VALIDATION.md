@@ -47,6 +47,9 @@ directory containing spaces, accents and `#`. Its bundled FFprobe reported
 9.8 seconds and the pipeline reported zero agent spend.
 `pnpm typecheck` passed on the final source, along with 52 focused regression
 tests and three portable persistence tests. No paid API calls were used.
+The bundled Node completed an independent verification of all 57,602 entries
+in the delivery manifest. The delivery's data and configuration directories
+were empty after validation of the separate copies.
 
 The local acceptance report and captured windows are under
 `dist/portable-validation/acceptance/`. The original checkout stayed on
